@@ -1,7 +1,9 @@
 // Каркас админ-панели: сайдбар с разделами + контентная область.
 import { useState } from 'react';
-import { Outlet, NavLink, useNavigate } from 'react-router-dom';
+import { Outlet, NavLink } from 'react-router-dom';
 import type { ReactNode } from 'react';
+import { useAuth } from '../../context/AuthContext';
+import ChangePasswordModal from './ChangePasswordModal';
 
 interface NavItem {
   to: string;
@@ -117,8 +119,14 @@ function SidebarGroup({ title, items }: { title: string; items: NavItem[] }) {
 }
 
 export default function AdminLayout() {
-  const navigate = useNavigate();
+  const { user, logout } = useAuth();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [changePasswordOpen, setChangePasswordOpen] = useState(false);
+
+  const handleLogout = async () => {
+    await logout(); // POST /api/v1/auth/logout + очистка токенов + редирект на вход
+    setSidebarOpen(false);
+  };
 
   return (
     <div className="min-h-screen bg-gray-950 text-white flex">
@@ -135,7 +143,7 @@ export default function AdminLayout() {
         </button>
         <span className="font-bold text-sm">Админ-панель</span>
         <button
-          onClick={() => navigate('/admin-login')}
+          onClick={handleLogout}
           className="p-2 rounded-lg hover:bg-white/10 text-gray-300"
           aria-label="Выйти"
         >
@@ -186,8 +194,23 @@ export default function AdminLayout() {
         </nav>
 
         <div className="p-3 border-t border-white/10">
+          {user?.email && (
+            <div className="px-3 py-1.5 mb-1 text-[12px] text-gray-500 truncate" title={user.email}>
+              {user.email}
+            </div>
+          )}
           <button
-            onClick={() => navigate('/admin-login')}
+            onClick={() => setChangePasswordOpen(true)}
+            className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm text-gray-400 hover:text-white hover:bg-white/5 transition-colors"
+          >
+            <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <rect x="3" y="11" width="18" height="11" rx="2" />
+              <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+            </svg>
+            Сменить пароль
+          </button>
+          <button
+            onClick={handleLogout}
             className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm text-gray-400 hover:text-white hover:bg-white/5 transition-colors"
           >
             <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -206,6 +229,10 @@ export default function AdminLayout() {
           <Outlet />
         </div>
       </main>
+
+      {changePasswordOpen && (
+        <ChangePasswordModal onClose={() => setChangePasswordOpen(false)} />
+      )}
     </div>
   );
 }
