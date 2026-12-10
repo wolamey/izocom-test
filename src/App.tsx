@@ -1,5 +1,6 @@
 import { HashRouter, Routes, Route } from 'react-router-dom';
 import { AuthProvider, RequireAuth } from './context/AuthContext';
+import { SiteDataProvider } from './context/SiteDataContext';
 import Header from './components/Header';
 import Footer from './components/Footer';
 import CursorFollower from './components/CursorFollower';
@@ -49,6 +50,7 @@ export default function App() {
   return (
     <HashRouter>
       <AuthProvider>
+      <SiteDataProvider>
       <ScrollToTop />
       <CursorFollower />
       <Routes>
@@ -119,6 +121,7 @@ export default function App() {
           }
         />
       </Routes>
+      </SiteDataProvider>
       </AuthProvider>
     </HashRouter>
   );

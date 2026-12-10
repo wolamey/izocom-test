@@ -1,7 +1,10 @@
 // Переиспользуемые поля форм админ-панели.
-// Все поля пустые — данные будут приходить из API, когда backend будет готов.
+// Загрузка изображений — реальная, через POST /api/v1/admin/media/upload.
 
+import { useCallback, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
+import { apiUploadMedia, resolveApiUrl } from '../../lib/api';
+import type { MediaRead } from '../../lib/api';
 
 interface FieldProps {
   label: string;
@@ -62,22 +65,49 @@ export function TextareaField({
   );
 }
 
+/**
+ * Поле изображения с загрузкой в медиохранилище API.
+ * value — media_id (uuid), previewUrl — URL предпросмотра.
+ */
 export function ImageField({
   label,
   hint,
   value,
-  onChange,
+  onUpload,
+  previewUrl,
 }: FieldProps & {
   value: string;
-  onChange: (v: string) => void;
+  onUpload?: (mediaId: string, url: string) => void;
+  previewUrl?: string;
 }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  const handleFile = useCallback(
+    async (file: File) => {
+      setBusy(true);
+      setError('');
+      try {
+        const media: MediaRead = await apiUploadMedia(file, { alt: file.name });
+        onUpload?.(media.id, resolveApiUrl(media.url));
+      } catch (e) {
+        setError(e instanceof Error ? e.message : 'Не удалось загрузить файл');
+      } finally {
+        setBusy(false);
+        if (inputRef.current) inputRef.current.value = '';
+      }
+    },
+    [onUpload],
+  );
+
   return (
     <div>
       <span className="block text-sm font-medium text-gray-300 mb-1.5">{label}</span>
       <div className="flex items-center gap-3">
         <div className="w-20 h-14 shrink-0 rounded-lg border border-dashed border-white/20 bg-gray-900 flex items-center justify-center overflow-hidden">
-          {value ? (
-            <img src={value} alt="" className="w-full h-full object-cover" />
+          {previewUrl ? (
+            <img src={previewUrl} alt="" className="w-full h-full object-cover" />
           ) : (
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" className="text-gray-600">
               <rect x="3" y="3" width="18" height="18" rx="2" />
@@ -87,22 +117,38 @@ export function ImageField({
           )}
         </div>
         <div className="flex-1 min-w-0">
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => inputRef.current?.click()}
+            className="inline-flex items-center gap-2 text-xs font-medium text-brand-400 hover:text-brand-300 disabled:opacity-50 transition-colors"
+          >
+            {busy ? 'Загрузка…' : previewUrl ? 'Заменить изображение' : 'Загрузить изображение'}
+          </button>
           <input
+            ref={inputRef}
             type="file"
             accept="image/*"
+            className="hidden"
             onChange={(e) => {
               const f = e.target.files?.[0];
-              if (f) onChange(URL.createObjectURL(f));
+              if (f) void handleFile(f);
             }}
-            className="block w-full text-xs text-gray-400 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-medium file:bg-white/10 file:text-white hover:file:bg-white/20 file:cursor-pointer cursor-pointer"
           />
-          <input
-            type="text"
-            value={value}
-            onChange={(e) => onChange(e.target.value)}
-            placeholder="или URL картинки"
-            className="mt-2 w-full bg-gray-900 border border-white/10 rounded-lg px-3 py-1.5 text-xs text-white placeholder-gray-600 focus:outline-none focus:border-brand-500/50 transition-colors"
-          />
+          {value && (
+            <p className="mt-1 text-[11px] text-gray-500 truncate">
+              media_id: {value}
+              {previewUrl && (
+                <>
+                  {' · '}
+                  <a href={previewUrl} target="_blank" rel="noreferrer" className="text-brand-400 hover:underline">
+                    открыть
+                  </a>
+                </>
+              )}
+            </p>
+          )}
+          {error && <p className="mt-1 text-[11px] text-red-400">{error}</p>}
         </div>
       </div>
       {hint && <span className="block text-xs text-gray-500 mt-1">{hint}</span>}
