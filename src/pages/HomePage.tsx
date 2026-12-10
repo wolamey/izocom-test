@@ -1,4 +1,6 @@
 import { Link } from 'react-router-dom';
+import { useSiteData } from '../context/SiteDataContext';
+import type { PublicDealer } from '../lib/api';
 import { ArrowRight, Shield, Clock, Truck, Award, Factory, Zap, ThermometerSun, CheckCircle2, Sparkles, Layers, ChevronDown, MapPin, Phone, Mail, Globe, Building2, FileText } from 'lucide-react';
 import { categories } from '../data/products';
 import { dealers } from '../data/dealers';
@@ -10,14 +12,37 @@ import HeroSection from '../components/HeroSection';
 import { LinkButton } from '../components/ui/Button';
 import { useState } from 'react';
 
+/** Публичный дилер из API → формат карточки страницы */
+function dealerFromApi(d: PublicDealer): Dealer {
+  const c = (d.contacts ?? {}) as Record<string, unknown>;
+  const phone = String(c.phone ?? c.telephone ?? '');
+  const mobile = String(c.mobile ?? '');
+  const email = typeof c.email === 'string' ? c.email : Array.isArray(c.email) ? String(c.email[0] ?? '') : '';
+  return {
+    id: d.id,
+    name: d.name,
+    description: [d.region, d.city].filter(Boolean).join(', '),
+    phone: phone || undefined,
+    mobile: mobile || undefined,
+    email: email || undefined,
+    website: d.website || undefined,
+    address: d.address || [d.country, d.region, d.city].filter(Boolean).join(', '),
+  };
+}
+
 export default function HomePage() {
   const [openAccordion, setOpenAccordion] = useState<number | null>(0);
   const [activeArea, setActiveArea] = useState<number | null>(null);
+  const { home, dealers: apiDealers, loading } = useSiteData();
+
+  // Карточки каталога и представительства — из API; при недоступности — локальные данные
+  const catalogCategories = categories.slice(0, 8);
+  const dealersList = (apiDealers.length ? apiDealers.map(dealerFromApi) : dealers).slice(0, 6);
 
   return (
     <div>
-      {/* Hero */}
-      <HeroSection />
+      {/* Hero — слайды берутся из сохранённой главной страницы (API) */}
+      <HeroSection slides={home?.slides} loading={loading && !home} />
 
       {/* Hero Search Section - скрыт */}
       {/* <HeroSearchSection /> */}
@@ -55,7 +80,7 @@ export default function HomePage() {
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 lg:gap-6">
-            {categories.map((cat, i) => (
+            {catalogCategories.map((cat, i) => (
               <Link
                 key={cat.id}
                 to={`/products/${cat.id}`}
@@ -515,7 +540,7 @@ export default function HomePage() {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
-            {dealers.map((dealer, i) => (
+            {dealersList.map((dealer, i) => (
               <DealerCard key={i} dealer={dealer} />
             ))}
           </div>

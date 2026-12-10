@@ -3,72 +3,58 @@ import { ArrowRight, ArrowLeft, Zap } from 'lucide-react';
 import { LinkButton } from './ui/Button';
 import ProductImage from './ProductImage';
 
+import { resolveApiUrl } from '../lib/api';
+import type { HeroSlide } from '../lib/homePage';
+
 interface Slide {
+  badge: string;
   title: string;
   subtitle: string;
   description: string;
-  image: string;
+  image: string; // media url (или '' — плейсхолдер)
+  primaryButtonText: string;
+  primaryButtonLink: string;
+  secondaryButtonText: string;
+  secondaryButtonLink: string;
   stats: { value: string; label: string }[];
 }
 
-const slides: Slide[] = [
-  {
-    title: 'Предизолированные трубы ППУ',
-    subtitle: 'Стальные трубы в пенополиуретановой изоляции',
-    description: 'Для бесканальной прокладки тепловых сетей. Снижение теплопотерь до 40%.',
-    image: 'pipe-pe',
-    stats: [
-      { value: '30+', label: 'лет службы' },
-      { value: '−40%', label: 'теплопотерь' },
-      { value: '1020', label: 'мм макс. Ø' },
-    ],
-  },
-  {
-    title: 'Фасонные изделия',
-    subtitle: 'Отводы, тройники, компенсаторы',
-    description: 'Полный ассортимент в ППУ изоляции заводского изготовления по ГОСТ 30732-2006.',
-    image: 'fitting-elbow',
-    stats: [
-      { value: '30–90°', label: 'углы отводов' },
-      { value: '57–1020', label: 'мм диаметры' },
-      { value: 'ГОСТ', label: '30732-2006' },
-    ],
-  },
-  {
-    title: 'Системы ОДК',
-    subtitle: 'Оперативно-дистанционный контроль',
-    description: 'Мониторинг состояния изоляции трубопроводов с точностью определения повреждений.',
-    image: 'odk-system',
-    stats: [
-      { value: '20 км', label: 'контроль' },
-      { value: '±1 м', label: 'точность' },
-      { value: '256', label: 'датчиков' },
-    ],
-  },
-  {
-    title: 'Комплектующие',
-    subtitle: 'Термоусаживаемые муфты и ленты',
-    description: 'Всё для заделки стыков и ремонта изоляции. Простой монтаж и полная герметичность.',
-    image: 'mufta',
-    stats: [
-      { value: '90–1600', label: 'мм диаметры' },
-      { value: '100%', label: 'герметичность' },
-      { value: 'УФ', label: 'защита' },
-    ],
-  },
-];
+/** Конвертация слайда из модели API в формат рендера */
+function toSlide(h: HeroSlide): Slide {
+  return {
+    badge: h.badge,
+    title: h.title,
+    subtitle: h.subtitle,
+    description: h.description,
+    image: resolveApiUrl(h.imageUrl || (h.imageId ? `/media/${h.imageId}` : '')),
+    primaryButtonText: h.primaryButtonText,
+    primaryButtonLink: h.primaryButtonLink,
+    secondaryButtonText: h.secondaryButtonText,
+    secondaryButtonLink: h.secondaryButtonLink,
+    stats: h.stats.filter((st) => st.value || st.label),
+  };
+}
 
-export default function HeroSection() {
+
+interface HeroSectionProps {
+  slides?: HeroSlide[];
+  loading?: boolean;
+}
+
+export default function HeroSection({ slides: apiSlides, loading }: HeroSectionProps) {
   const [currentSlide, setCurrentSlide] = useState(0);
   const [isAnimating, setIsAnimating] = useState(false);
 
+  const slides: Slide[] = (apiSlides ?? []).filter((s) => s.title.trim()).map(toSlide);
+
   // Auto-rotate slides 
   useEffect(() => {
+    if (slides.length < 2) return;
     const interval = setInterval(() => {
       nextSlide();
     }, 5000);
     return () => clearInterval(interval);
-  }, [currentSlide]);
+  }, [currentSlide, slides.length]);
 
   const nextSlide = () => {
     if (isAnimating) return;
@@ -84,11 +70,30 @@ export default function HeroSection() {
     setTimeout(() => setIsAnimating(false), 1000);
   };
 
-  const slide = slides[currentSlide];
+  const slide = slides[Math.min(currentSlide, Math.max(slides.length - 1, 0))];
+
+  if (loading) {
+    return (
+      <section className="relative bg-gradient-to-br from-gray-900 via-gray-800 to-gray-900 min-h-[600px] lg:h-[calc(100vh-116px)] flex items-center">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full grid lg:grid-cols-2 gap-8 items-center">
+          <div className="space-y-4 animate-pulse">
+            <div className="h-6 w-40 bg-white/10 rounded-full" />
+            <div className="h-12 w-4/5 bg-white/10 rounded-lg" />
+            <div className="h-5 w-3/5 bg-white/10 rounded-lg" />
+            <div className="h-20 w-full bg-white/5 rounded-lg" />
+            <div className="flex gap-3"><div className="h-12 w-40 bg-white/10 rounded-lg" /><div className="h-12 w-40 bg-white/5 rounded-lg" /></div>
+          </div>
+          <div className="hidden lg:block h-80 bg-white/5 rounded-2xl animate-pulse" />
+        </div>
+      </section>
+    );
+  }
+
+  if (!slide) return null;
 
   // Calculate position on semicircle for right side
   const getSlidePosition = (index: number) => {
-    const total = slides.length;
+    const total = Math.max(slides.length, 1);
     const diff = ((index - currentSlide + total) % total);
 
     // Semicircle trajectory — adjusted to fit within container
@@ -135,7 +140,7 @@ export default function HeroSection() {
               className="inline-flex items-center gap-2 px-3 py-1.5 bg-brand-500/10 border border-brand-500/20 text-brand-400 text-xs sm:text-sm font-medium rounded-full mb-4 sm:mb-5 animate-fade-in-up"
             >
               <Zap size={14} />
-              Производство с 2005 года
+              {slide.badge || 'Изоком Пласт'}
             </div>
 
             <h1
@@ -181,23 +186,27 @@ export default function HeroSection() {
               className="flex flex-col sm:flex-row gap-3 animate-fade-in-up"
               style={{ animationDelay: '500ms' }}
             >
-              <LinkButton
-                to="/products"
-                variant="primary"
-                size="lg"
-                iconRight={<ArrowRight size={18} />}
-                fullWidth
-              >
-                Каталог продукции
-              </LinkButton>
-              <LinkButton
-                to="/request"
-                variant="outline"
-                size="lg"
-                fullWidth
-              >
-                Запросить расчёт
-              </LinkButton>
+              {slide.primaryButtonText && (
+                <LinkButton
+                  to={slide.primaryButtonLink || '/products'}
+                  variant="primary"
+                  size="lg"
+                  iconRight={<ArrowRight size={18} />}
+                  fullWidth
+                >
+                  {slide.primaryButtonText}
+                </LinkButton>
+              )}
+              {slide.secondaryButtonText && (
+                <LinkButton
+                  to={slide.secondaryButtonLink || '/request'}
+                  variant="outline"
+                  size="lg"
+                  fullWidth
+                >
+                  {slide.secondaryButtonText}
+                </LinkButton>
+              )}
             </div>
           </div>
 
@@ -209,7 +218,11 @@ export default function HeroSection() {
                 'shadow-2xl shadow-brand-600/30 border-2 border-brand-500/50'
               }`}>
                 <div className="absolute -top-2 -right-2 w-3 h-3 bg-brand-500 rounded-full animate-pulse" />
-                <ProductImage type={slide.image} className="aspect-[4/3] rounded-xl" />
+                {slide.image ? (
+  <img src={slide.image} alt={slide.title} className="w-full aspect-[4/3] object-cover rounded-xl" />
+) : (
+  <ProductImage type="pipe-pe" className="aspect-[4/3] rounded-xl" />
+)}
                 <div className="mt-3 grid grid-cols-3 gap-1.5">
                   {slide.stats.map((stat, j) => (
                     <div key={j} className="text-center p-1.5 rounded-lg bg-brand-500/20">
@@ -300,7 +313,11 @@ export default function HeroSection() {
                     {isActive && (
                       <div className="absolute -top-2 -right-2 w-3 h-3 bg-brand-500 rounded-full animate-pulse" />
                     )}
-                    <ProductImage type={s.image} className="aspect-[4/3] rounded-xl" />
+                    {s.image ? (
+  <img src={s.image} alt={s.title} className="w-full aspect-[4/3] object-cover rounded-xl" />
+) : (
+  <ProductImage type="pipe-pe" className="aspect-[4/3] rounded-xl" />
+)}
                     <div className="mt-3 grid grid-cols-3 gap-1.5">
                       {s.stats.map((stat, j) => (
                         <div key={j} className={`text-center p-1.5 rounded-lg transition-colors ${
