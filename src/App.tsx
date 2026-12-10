@@ -1,4 +1,5 @@
 import { HashRouter, Routes, Route } from 'react-router-dom';
+import { AuthProvider, RequireAuth } from './context/AuthContext';
 import Header from './components/Header';
 import Footer from './components/Footer';
 import CursorFollower from './components/CursorFollower';
@@ -47,12 +48,13 @@ import AdminProjectEditorPage from './pages/admin/AdminProjectEditorPage';
 export default function App() {
   return (
     <HashRouter>
+      <AuthProvider>
       <ScrollToTop />
       <CursorFollower />
       <Routes>
         {/* Админ-панель — без шапки и подвала основной части сайта */}
         <Route path="/admin-login" element={<AdminLoginPage />} />
-        <Route path="/admin" element={<AdminLayout />}>
+        <Route path="/admin" element={<RequireAuth><AdminLayout /></RequireAuth>}>
           <Route index element={<AdminHomePageEditorPage />} />
           <Route path="home-page" element={<AdminHomePageEditorPage />} />
           {/* Страницы сайта */}
@@ -117,6 +119,7 @@ export default function App() {
           }
         />
       </Routes>
+      </AuthProvider>
     </HashRouter>
   );
 }
