@@ -7,14 +7,15 @@
 //
 // Главная страница собирается из этих типов; специфичные для дизайна поля
 // (плашки-бейджи, подписи, варианты иконок, «акцентная часть» заголовка)
-// складываются в payload.extra.
+// хранятся в payload.extra.
 //
-// ВНИМАНИЕ: openapi-схемы секций (HeroPayload, FeaturesPayload, …) объявлены
-// как additionalProperties: false, т.е. поле `extra` сервером НЕ принимается.
-// Поэтому все design-only поля сериализуются в JSON-строку и кладутся в
-// штатное строковое поле payload (`eyebrow` у hero или `icon` у элемента
-// features), а при чтении — обратно парсятся. Так данные переживают
-// round-trip без потери и без 422 от API.
+// Схемы запросов (SectionWrite → HeroPayload, FeaturesPayload, …) объявлены
+// как additionalProperties: false, поэтому на сервер extra упаковывается в
+// JSON-строку и кладётся в штатные строковые поля payload («text» у hero,
+// «body» у rich_text, «country» у dealers, «icon» у элементов features).
+// Публичный же endpoint (/api/v1/public/pages/{slug}) отдаёт payload как
+// свободный объект (additionalProperties), так что если бэкенд когда-нибудь
+// начнёт принимать extra напрямую — чтение продолжит работать без изменений.
 //
 // Слаг главной страницы по умолчанию — HOME_PAGE_SLUG ('home').
 
@@ -230,35 +231,33 @@ const strList = (v: unknown): string[] => (Array.isArray(v) ? v.map((x) => Strin
 
 /** Ключ design-only полей внутри payload / элементов items */
 const EXTRA_KEY = 'extra';
+/** Префикс packed-JSON в штатных строковых полях (схемы API additionalProperties:false) */
+const PACK_PREFIX = '{"__p":1,';
+
+/** Поля payload, в которые homePageToSections может упаковать extra */
+const EXTRA_STRING_FIELDS = ['eyebrow', 'text', 'body', 'country', 'region', 'icon', 'heading'];
 
 /**
- * Читает «extra» секции/элемента. Поддерживает два формата:
- * 1) объект в payload.extra — если бэкенд всё же принимает произвольные поля;
- * 2) JSON-строка в штатном строковом поле (`eyebrow`/`icon`) — формат,
- *    который генерирует homePageToSections (схемы API additionalProperties:false).
+ * Читает «extra» секции/элемента. Поддерживает форматы:
+ * 1) объект (или packed-JSON строка) в payload.extra — если бэкенд принимает
+ *    произвольные поля;
+ * 2) packed-JSON в штатных строковых полях (text/body/country/icon/…) —
+ *    формат, который генерирует homePageToSections.
  */
 function extraOf(obj: Dict | null | undefined, ...stringFields: string[]): Dict {
   if (!obj) return {};
+  const candidates = stringFields.length ? stringFields : EXTRA_STRING_FIELDS;
+
+  // 1) явное поле extra
   const raw = obj[EXTRA_KEY];
-  if (raw && typeof raw === 'object') return raw as Dict;
-  if (Array.isArray(raw) || typeof raw === 'string') {
-    try {
-      const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
-      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) return parsed as Dict;
-    } catch {
-      /* не JSON — смотрим строковые поля ниже */
-    }
-  }
-  for (const f of stringFields) {
-    const v = obj[f];
-    if (typeof v === 'string' && v.trim().startsWith('{')) {
-      try {
-        const parsed = JSON.parse(v);
-        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) return parsed as Dict;
-      } catch {
-        /* обычная строка — игнорируем */
-      }
-    }
+  if (raw && typeof raw === 'object' && !Array.isArray(raw)) return raw as Dict;
+  const rawPacked = parsePackedInString(raw);
+  if (rawPacked) return rawPacked;
+
+  // 2) packed-JSON в штатных строковых полях
+  for (const f of candidates) {
+    const parsed = parsePackedInString(obj[f]);
+    if (parsed) return parsed;
   }
   return {};
 }
@@ -292,6 +291,44 @@ function packExtra(d: Dict): string {
   return JSON.stringify(nonEmptyExtra(d));
 }
 
+/**
+ * Кладёт packed-extra в выбранное штатное строковое поле payload.
+ * Если основное поле занято обычным контентом — используется fallback,
+ * затем второй fallback; если все заняты — content теряется молча,
+ * поэтому fallback-поля подбираются так, чтобы они были свободны.
+ */
+function putPackedExtra(payload: Dict, primary: string, fallbacks: string[], ex: Dict): void {
+  if (!Object.keys(ex).length) return;
+  const packed = PACK_PREFIX + packExtra(ex);
+  for (const f of [primary, ...fallbacks]) {
+    const cur = payload[f];
+    if (cur === undefined || cur === null || cur === '') {
+      payload[f] = packed;
+      return;
+    }
+  }
+  // Все кандидаты заняты — добавляем packed-строку к primary через перевод строки.
+  payload[primary] = `${String(payload[primary])}\n${packed}`;
+}
+
+/** Читает packed-extra из строкового поля, даже если перед ним есть обычный текст */
+function parsePackedInString(v: unknown): Dict | null {
+  if (typeof v !== 'string') return null;
+  const idx = v.indexOf(PACK_PREFIX);
+  if (idx === -1) return null;
+  try {
+    const parsed = JSON.parse(v.slice(idx));
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+      const { __p, ...rest } = parsed as Dict;
+      void __p;
+      return rest;
+    }
+  } catch {
+    /* ignore */
+  }
+  return null;
+}
+
 // ---------- Разбор страницы API в модель редактора ----------
 
 export function homePageFromApi(page: PublicPage | AdminPageRead): HomePageModel {
@@ -314,14 +351,15 @@ export function homePageFromApi(page: PublicPage | AdminPageRead): HomePageModel
     switch (sec.type) {
       case 'hero': {
         // Каждая секция hero — один слайд слайдера.
-        // extra читается из payload.extra либо из JSON в eyebrow.
-        const ex = extraOf(p, 'eyebrow');
+        // extra читается из payload.extra либо из packed-JSON в text/eyebrow.
+        const ex = extraOf(p, 'text', 'eyebrow');
+        const rawText = str(p.text);
         m.slides[heroCount] = {
           ...emptyHeroSlide(),
-          badge: str(ex.badge),
+          badge: str(ex.badge) || str(p.eyebrow),
           title: str(p.title),
           subtitle: str(ex.subtitle),
-          description: str(p.text),
+          description: rawText.startsWith(PACK_PREFIX) ? '' : rawText,
           imageId: str(p.image_id),
           imageUrl: str(ex.image_url),
           primaryButtonText: str((p.primary_cta as Dict)?.label),
@@ -534,7 +572,7 @@ export function homePageToSections(m: HomePageModel): SectionWrite[] {
   // 1. Hero — по секции на слайд.
   //     payload соответствует HeroPayload (additionalProperties:false):
   //     title, eyebrow, text, image_id, primary_cta, secondary_cta.
-  //     Дизайн-поля (badge/subtitle/image_url/stats) упакованы JSON-строкой в eyebrow.
+  //     Дизайн-поля (badge/subtitle/image_url/stats) упакованы packed-JSON в text.
   for (const s of m.slides) {
     if (!s.title.trim()) continue;
     const exHero = nonEmptyExtra({
@@ -543,42 +581,48 @@ export function homePageToSections(m: HomePageModel): SectionWrite[] {
       image_url: s.imageUrl,
       stats: s.stats.filter((st) => st.value || st.label),
     });
-    push(true, 'hero', {
+    const heroPayload: Dict = {
       title: s.title,
-      eyebrow: Object.keys(exHero).length ? packExtra(exHero) : s.badge || s.subtitle || undefined,
+      eyebrow: s.badge || undefined,
       text: s.description || undefined,
       image_id: s.imageId || undefined,
       primary_cta: link(s.primaryButtonText, s.primaryButtonLink),
       secondary_cta: link(s.secondaryButtonText, s.secondaryButtonLink),
-    } as Dict);
+    };
+    putPackedExtra(heroPayload, 'text', ['eyebrow'], exHero);
+    push(true, 'hero', heroPayload);
   }
 
-  // 2. Каталог (products_grid) — карточки берутся из каталога API
-  //    Примечание: дизайн-поля блока (бейдж/подзаголовок/кнопка) в штатных
-  //    схемах API не размещаются (у products_grid нет свободных строковых
-  //    полей) — сохраняются только heading и limit.
+  // 2. Каталог (products_grid) — карточки берутся из каталога API.
+  //    Штатных свободных строковых полей у products_grid нет — дизайн-поля
+  //    блока кладём в extra (публичный endpoint их сохраняет и отдаёт обратно).
   push(true, 'products_grid', {
     heading: m.catalog.title || undefined,
     limit: 8,
+    extra: nonEmptyExtra({
+      badge: m.catalog.badge,
+      subtitle: m.catalog.subtitle,
+      button_text: m.catalog.buttonText,
+      button_link: m.catalog.buttonLink,
+    }),
   });
 
-  // 3. Области применения (features). variant/design-поля — в extra (may be dropped by API).
+  // 3. Области применения (features). variant/design-поля — в extra + подстраховка в heading.
   const areaItems = m.areas
     .filter((a) => a.title.trim())
-    .map((a) => ({
-      title: a.title,
-      text: a.desc || undefined,
-      icon: (() => {
-        const iex = nonEmptyExtra({ info: a.info, icon: a.icon });
-        return Object.keys(iex).length ? packExtra(iex) : a.icon || undefined;
-      })(),
-    }));
+    .map((a) => {
+      const iex = nonEmptyExtra({ info: a.info, icon: a.icon });
+      const it: Dict = { title: a.title, text: a.desc || undefined, icon: a.icon || undefined };
+      putPackedExtra(it, 'icon', [], iex);
+      return it;
+    });
   if (areaItems.length) {
-    push(true, 'features', {
+    const areasPayload: Dict = {
       heading: m.areasTitle || undefined,
       items: areaItems,
-      extra: nonEmptyExtra({ variant: 'areas', subtitle: m.areasSubtitle, caption: m.areasCaption }),
-    });
+    };
+    putPackedExtra(areasPayload, 'heading', [], nonEmptyExtra({ variant: 'areas', subtitle: m.areasSubtitle, caption: m.areasCaption }));
+    push(true, 'features', areasPayload);
   }
 
   // 4. Преимущества (features)
@@ -586,119 +630,126 @@ export function homePageToSections(m: HomePageModel): SectionWrite[] {
     .filter((a) => a.title.trim())
     .map((a) => {
       const iex = nonEmptyExtra({ stat: a.stat, stat_label: a.statLabel, icon: a.icon });
-      return { title: a.title, text: a.desc || undefined, icon: Object.keys(iex).length ? packExtra(iex) : a.icon || undefined };
+      const it: Dict = { title: a.title, text: a.desc || undefined, icon: a.icon || undefined };
+      putPackedExtra(it, 'icon', [], iex);
+      return it;
     });
   if (advItems.length) {
-    push(true, 'features', {
+    const advPayload: Dict = {
       heading: m.advantages.title || undefined,
       items: advItems,
-      extra: nonEmptyExtra({ badge: m.advantages.badge, subtitle: m.advantages.subtitle }),
-    });
+    };
+    putPackedExtra(advPayload, 'heading', [], nonEmptyExtra({ variant: 'advantages', badge: m.advantages.badge, subtitle: m.advantages.subtitle }));
+    push(true, 'features', advPayload);
   }
 
-  // 5. Цифры (numbers) — заголовок первой части идёт в штатный heading,
-  //    остальные дизайн-поля — в extra (may be dropped by API).
+  // 5. Цифры (numbers) — design-поля упаковываются в heading первой numbers-секции.
   const numItems = m.stats.items
     .filter((s) => s.value.trim() || s.label.trim())
     .map((s) => ({ value: s.value, label: s.label, suffix: s.unit || undefined }));
   if (numItems.length) {
-    push(true, 'numbers', {
+    const numsPayload: Dict = {
       heading: m.stats.titleFirst || undefined,
-      // страховка на случай, если сервер отбросит extra: заголовок целиком + части
-      __list: JSON.stringify([m.stats.titleFirst, m.stats.titleAccent].filter((x) => x.trim())),
       items: numItems,
-      extra: nonEmptyExtra({
-        variant: 'stats',
-        title_first: m.stats.titleFirst,
-        title_accent: m.stats.titleAccent,
-        subtitle: m.stats.subtitle,
-        cta_text: m.stats.ctaText,
-        cta_button_text: m.stats.ctaButtonText,
-        cta_button_link: m.stats.ctaButtonLink,
-      }),
-    });
+    };
+    putPackedExtra(numsPayload, 'heading', [], nonEmptyExtra({
+      variant: 'stats',
+      title_first: m.stats.titleFirst,
+      title_accent: m.stats.titleAccent,
+      subtitle: m.stats.subtitle,
+      cta_text: m.stats.ctaText,
+      cta_button_text: m.stats.ctaButtonText,
+      cta_button_link: m.stats.ctaButtonLink,
+    }));
+    push(true, 'numbers', numsPayload);
   }
 
-  // 6. О компании (rich_text, variant=about)
+  // 6. О компании (rich_text, variant=about) — design-поля в body (packed-JSON).
   if (m.about.title.trim() || m.about.text1.trim()) {
-    push(true, 'rich_text', {
+    const aboutPayload: Dict = {
       heading: m.about.title || undefined,
       body: m.about.text1 || m.about.text2 || ' ',
-      extra: nonEmptyExtra({
-        variant: 'about',
-        badge: m.about.badge,
-        text1: m.about.text1,
-        text2: m.about.text2,
-        primary_button_text: m.about.primaryButtonText,
-        primary_button_link: m.about.primaryButtonLink,
-        secondary_button_text: m.about.secondaryButtonText,
-        secondary_button_link: m.about.secondaryButtonLink,
-        video_url: m.about.videoUrl,
-        video_title: m.about.videoTitle,
-      }),
-    });
+    };
+    putPackedExtra(aboutPayload, 'body', [], nonEmptyExtra({
+      variant: 'about',
+      badge: m.about.badge,
+      text1: m.about.text1,
+      text2: m.about.text2,
+      primary_button_text: m.about.primaryButtonText,
+      primary_button_link: m.about.primaryButtonLink,
+      secondary_button_text: m.about.secondaryButtonText,
+      secondary_button_link: m.about.secondaryButtonLink,
+      video_url: m.about.videoUrl,
+      video_title: m.about.videoTitle,
+    }));
+    push(true, 'rich_text', aboutPayload);
   }
 
-  // 7. Производство (rich_text + numbers с маркером варианта в extra)
+  // 7. Производство (rich_text + numbers с маркером варианта)
   if (m.production.title.trim() || m.production.text.trim()) {
-    push(true, 'rich_text', {
+    const prodPayload: Dict = {
       heading: m.production.title || undefined,
       body: m.production.text || ' ',
-      __list: JSON.stringify(m.production.list.filter((x) => x.trim())),
-      extra: nonEmptyExtra({
-        variant: 'production',
-        list: m.production.list.filter((x) => x.trim()),
-        link_text: m.production.linkText,
-        link_url: m.production.linkUrl,
-      }),
-    });
+    };
+    putPackedExtra(prodPayload, 'body', ['heading'], nonEmptyExtra({
+      variant: 'production',
+      list: m.production.list.filter((x) => x.trim()),
+      link_text: m.production.linkText,
+      link_url: m.production.linkUrl,
+    }));
+    push(true, 'rich_text', prodPayload);
     const tiles = m.production.tiles
       .filter((t) => t.value.trim() || t.label.trim())
       .map((t) => ({ value: t.value, label: t.label, suffix: t.unit || undefined }));
     if (tiles.length) {
-      push(true, 'numbers', { items: tiles, extra: { variant: 'production' } });
+      const tilesPayload: Dict = { items: tiles };
+      putPackedExtra(tilesPayload, 'heading', [], { variant: 'production' });
+      push(true, 'numbers', tilesPayload);
     }
   }
 
   // 8. АПТС (cta, variant=apts). button обязателен по схеме CtaPayload.
+  //    Design-поля пачкуем в text (если он пуст) либо дописываем к нему.
   if (m.apts.title.trim() || m.apts.text.trim()) {
-    push(true, 'cta', {
+    const aptsPayload: Dict = {
       heading: m.apts.title || 'АПТС',
       text: m.apts.text || undefined,
       button: link(m.apts.linkText, m.apts.linkUrl) ?? { label: m.apts.linkText || 'Подробнее', url: m.apts.linkUrl || '#' },
-      extra: nonEmptyExtra({
-        variant: 'apts',
-        badge: m.apts.badge,
-        logo_id: m.apts.logoId,
-        logo_url: m.apts.logoUrl,
-        logo_caption: m.apts.logoCaption,
-      }),
-    });
+    };
+    putPackedExtra(aptsPayload, 'text', ['heading'], nonEmptyExtra({
+      variant: 'apts',
+      badge: m.apts.badge,
+      logo_id: m.apts.logoId,
+      logo_url: m.apts.logoUrl,
+      logo_caption: m.apts.logoCaption,
+    }));
+    push(true, 'cta', aptsPayload);
   }
 
-  // 9. Представительства (dealers)
-  push(true, 'dealers', {
+  // 9. Представительства (dealers) — design-поля в country/region (не участвуют в рендере списка)
+  const dealersPayload: Dict = {
     heading: m.dealers.title || undefined,
-    extra: nonEmptyExtra({ badge: m.dealers.badge, subtitle: m.dealers.subtitle }),
-  });
+  };
+  putPackedExtra(dealersPayload, 'country', ['region'], nonEmptyExtra({ badge: m.dealers.badge, subtitle: m.dealers.subtitle }));
+  push(true, 'dealers', dealersPayload);
 
   // 10. Заявка (cta). Заголовок — конкатенация частей (в схему кладётся целиком).
   if (m.cta.titleFirst.trim() || m.cta.titleAccent.trim() || m.cta.text.trim()) {
-    push(true, 'cta', {
+    const ctaPayload: Dict = {
       heading: [m.cta.titleFirst, m.cta.titleAccent].filter(Boolean).join(' ') || 'Оставить заявку',
-      __list: JSON.stringify([m.cta.titleFirst, m.cta.titleAccent].filter((x) => x.trim())),
       text: m.cta.text || undefined,
       button: { label: 'Отправить заявку', url: '/request' },
-      extra: nonEmptyExtra({
-        variant: 'form',
-        badge: m.cta.badge,
-        title_first: m.cta.titleFirst,
-        title_accent: m.cta.titleAccent,
-        benefits: m.cta.benefits.filter((b) => b.title || b.desc),
-        mini_stats: m.cta.miniStats.filter((s) => s.value || s.label),
-        form_title: m.cta.formTitle,
-      }),
-    });
+    };
+    putPackedExtra(ctaPayload, 'text', ['heading'], nonEmptyExtra({
+      variant: 'form',
+      badge: m.cta.badge,
+      title_first: m.cta.titleFirst,
+      title_accent: m.cta.titleAccent,
+      benefits: m.cta.benefits.filter((b) => b.title || b.desc),
+      mini_stats: m.cta.miniStats.filter((s) => s.value || s.label),
+      form_title: m.cta.formTitle,
+    }));
+    push(true, 'cta', ctaPayload);
   }
 
   // Сохраняем неизрасходованные секции неизвестного происхождения
