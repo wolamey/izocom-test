@@ -1,11 +1,9 @@
 import { Link } from 'react-router-dom';
 import { useSiteData } from '../context/SiteDataContext';
-import type { PublicDealer } from '../lib/api';
+import type { PublicDealer, PublicProductListItem } from '../lib/api';
+import { resolveApiUrl } from '../lib/api';
 import { ArrowRight, Shield, Clock, Truck, Award, Factory, Zap, ThermometerSun, CheckCircle2, Sparkles, Layers, ChevronDown, MapPin, Phone, Mail, Globe, Building2, FileText } from 'lucide-react';
-import { categories } from '../data/products';
-import { dealers } from '../data/dealers';
 import type { Dealer } from '../data/dealers';
-import ProductImage from '../components/ProductImage';
 import RequestForm from '../components/RequestForm';
 import HeroSection from '../components/HeroSection';
 // import HeroSearchSection from '../components/HeroSearchSection'; // Временно скрыт
@@ -30,19 +28,43 @@ function dealerFromApi(d: PublicDealer): Dealer {
   };
 }
 
+/** Товар из каталога API → формат карточки блока «Что производим» */
+interface CatalogCard {
+  id: string;
+  categoryId: string;
+  name: string;
+  description: string;
+  icon: string;
+  imageUrl: string;
+  count: number;
+}
+
+function catalogCardFromProduct(p: PublicProductListItem): CatalogCard {
+  return {
+    id: p.id,
+    categoryId: p.category?.id ?? '',
+    name: p.title,
+    description: p.summary ?? '',
+    icon: 'pipe',
+    imageUrl: resolveApiUrl(p.image?.url ?? ''),
+    count: 1,
+  };
+}
+
 export default function HomePage() {
   const [openAccordion, setOpenAccordion] = useState<number | null>(0);
   const [activeArea, setActiveArea] = useState<number | null>(null);
-  const { home, dealers: apiDealers, loading } = useSiteData();
+  const { home, dealers: apiDealers, products, loading } = useSiteData();
 
-  // Карточки каталога и представительства — из API; при недоступности — локальные данные
-  const catalogCategories = categories.slice(0, 8);
-  const dealersList = (apiDealers.length ? apiDealers.map(dealerFromApi) : dealers).slice(0, 6);
+  // Все данные — только из API (моки в рендере не участвуют)
+  const h = home;
+  const catalogCategories = products.map(catalogCardFromProduct).slice(0, 8);
+  const dealersList = apiDealers.map(dealerFromApi).slice(0, 6);
 
   return (
     <div>
       {/* Hero — слайды берутся из сохранённой главной страницы (API) */}
-      <HeroSection slides={home?.slides} loading={loading && !home} />
+      <HeroSection slides={h?.slides} loading={loading && !home} />
 
       {/* Hero Search Section - скрыт */}
       {/* <HeroSearchSection /> */}
@@ -63,27 +85,39 @@ export default function HomePage() {
             <div>
               <div className="inline-flex items-center gap-2 px-3 py-1.5 bg-white/5 border border-white/10 text-white/70 text-xs sm:text-sm font-medium rounded-full mb-3 sm:mb-4">
                 <Layers size={14} />
-                Каталог
+                {h?.catalog.badge || 'Каталог'}
               </div>
-              <h2 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-white mb-2 sm:mb-3">Что производим</h2>
-              <p className="text-sm sm:text-base text-gray-400 max-w-lg">Полный ассортимент продукции для строительства и модернизации тепловых сетей</p>
+              <h2 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-white mb-2 sm:mb-3">{h?.catalog.title || 'Что производим'}</h2>
+              <p className="text-sm sm:text-base text-gray-400 max-w-lg">{h?.catalog.subtitle || 'Полный ассортимент продукции для строительства и модернизации тепловых сетей'}</p>
             </div>
             <LinkButton
-              to="/products"
+              to={h?.catalog.buttonLink || '/products'}
               variant="ghost"
               size="md"
               iconRight={<ArrowRight size={16} />}
               className="text-white/70 hover:text-white hover:bg-white/10 border border-white/10 text-sm sm:text-base"
             >
-              Весь каталог
+              {h?.catalog.buttonText || 'Весь каталог'}
             </LinkButton>
           </div>
 
+          {loading && !products.length ? (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 lg:gap-6">
+              {[0, 1, 2, 3].map((i) => (
+                <div key={i} className="bg-white/5 border border-white/10 rounded-2xl p-6 animate-pulse">
+                  <div className="w-14 h-14 bg-white/10 rounded-2xl mb-5" />
+                  <div className="h-5 w-3/4 bg-white/10 rounded mb-2" />
+                  <div className="h-4 w-full bg-white/5 rounded mb-2" />
+                  <div className="h-4 w-2/3 bg-white/5 rounded" />
+                </div>
+              ))}
+            </div>
+          ) : catalogCategories.length ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 lg:gap-6">
             {catalogCategories.map((cat, i) => (
               <Link
                 key={cat.id}
-                to={`/products/${cat.id}`}
+                to={`/products/${cat.categoryId}`}
                 className="group relative bg-white/5 hover:bg-white/10 border border-white/10 hover:border-brand-500/50 rounded-2xl p-6 transition-all duration-500 overflow-hidden"
               >
                 <div className="absolute inset-0 bg-gradient-to-br from-brand-600/0 to-brand-600/0 group-hover:from-brand-600/10 group-hover:to-transparent transition-all duration-500" />
@@ -98,7 +132,7 @@ export default function HomePage() {
                   <p className="text-sm text-gray-400 mb-5 line-clamp-2">{cat.description}</p>
                   <div className="flex items-center justify-between">
                     <span className="text-sm text-white font-medium flex items-center gap-1 group-hover:gap-2 group-hover:text-brand-400 transition-all">
-                      {cat.products.length} {cat.products.length === 1 ? 'позиция' : 'позиции'}
+                      {cat.count} {cat.count === 1 ? 'позиция' : cat.count >= 2 && cat.count <= 4 ? 'позиции' : 'позиций'}
                     </span>
                     <ArrowRight size={16} className="text-white/30 group-hover:text-brand-400 group-hover:translate-x-1 transition-all" />
                   </div>
@@ -106,6 +140,9 @@ export default function HomePage() {
               </Link>
             ))}
           </div>
+          ) : (
+            <div className="py-10 text-center text-sm text-gray-500">Каталог пока пуст</div>
+          )}
         </div>
       </section>
 
@@ -117,21 +154,14 @@ export default function HomePage() {
         </div>
         <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center mb-8 sm:mb-12">
-            <h2 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-white mb-2 sm:mb-3">Области применения</h2>
-            <p className="text-sm sm:text-base text-gray-400 max-w-2xl mx-auto px-4">Наша продукция используется в различных отраслях промышленности и ЖКХ</p>
+            <h2 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-white mb-2 sm:mb-3">{h?.areas.title || 'Области применения'}</h2>
+            <p className="text-sm sm:text-base text-gray-400 max-w-2xl mx-auto px-4">{h?.areas.subtitle || 'Наша продукция используется в различных отраслях промышленности и ЖКХ'}</p>
           </div>
 
           <div className="grid lg:grid-cols-2 gap-6 lg:gap-8 items-start">
             {/* Left — interactive list */}
             <div className="space-y-3">
-              {[
-                { title: 'Тепловые сети', desc: 'Горячее водоснабжение и отопление городов и посёлков', icon: <HeatNetworkIcon />, info: 'Снижение теплопотерь до 40% по сравнению с традиционными методами прокладки' },
-                { title: 'Промышленные трубопроводы', desc: 'Транспорт теплоносителя на промышленных предприятиях', icon: <IndustryIcon />, info: 'Рабочая температура до 140°C, давление до 1.6 МПа' },
-                { title: 'Нефтегазовая отрасль', desc: 'Трубопроводы с подогревом для вязких сред', icon: <OilIcon />, info: 'Системы подогрева для предотвращения застывания нефтепродуктов' },
-                { title: 'ЖКХ', desc: 'Замена ветхих сетей с сокращением теплопотерь', icon: <HousingIcon />, info: 'Срок службы более 30 лет, минимальное обслуживание' },
-                { title: 'Энергетика', desc: 'Паропроводы и трубопроводы ТЭЦ и котельных', icon: <EnergyIcon />, info: 'Высокая энергоэффективность для крупных энергетических объектов' },
-                { title: 'Инфраструктура', desc: 'Сети теплоснабжения для новых жилых комплексов', icon: <InfrastructureIcon />, info: 'Бесканальная прокладка, экономия пространства' },
-              ].map((item, i) => (
+              {(h?.areas.items.length ? h.areas.items : []).map((item, i) => (
                 <div
                   key={i}
                   onMouseEnter={() => setActiveArea(i)}
@@ -146,7 +176,7 @@ export default function HomePage() {
                     activeArea === i ? 'bg-brand-500 scale-110' : 'bg-white/10 group-hover:bg-brand-500/30'
                   }`}>
                     <div className={`transition-colors duration-300 ${activeArea === i ? 'text-white' : 'text-brand-400'}`}>
-                      {item.icon}
+                      <AreaIcon name={item.icon} />
                     </div>
                   </div>
                   <div className="flex-1">
@@ -160,6 +190,19 @@ export default function HomePage() {
                   }`} />
                 </div>
               ))}
+              {loading && !h ? (
+                [0, 1, 2, 3].map((i) => (
+                  <div key={i} className="flex items-start gap-4 p-5 border border-white/10 rounded-xl bg-white/5 animate-pulse">
+                    <div className="w-12 h-12 rounded-xl bg-white/10 shrink-0" />
+                    <div className="flex-1 space-y-2">
+                      <div className="h-4 w-1/2 bg-white/10 rounded" />
+                      <div className="h-3 w-3/4 bg-white/5 rounded" />
+                    </div>
+                  </div>
+                ))
+              ) : !h?.areas.items.length ? (
+                <div className="py-10 text-center text-sm text-gray-500">Нет данных</div>
+              ) : null}
             </div>
 
             {/* Right — visual */}
@@ -199,25 +242,18 @@ export default function HomePage() {
                   </svg>
                   
                   {/* Info overlay when hovering */}
-                  {activeArea !== null && (
+                  {activeArea !== null && h?.areas.items[activeArea]?.info && (
                     <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
                       <div className="bg-gray-800/95 backdrop-blur-sm rounded-xl p-4 shadow-xl border border-brand-500/30 max-w-[200px] text-center animate-fade-in">
                         <p className="text-sm text-gray-300 leading-relaxed">
-                          {activeArea !== null && [
-                            'Снижение теплопотерь до 40% по сравнению с традиционными методами прокладки',
-                            'Рабочая температура до 140°C, давление до 1.6 МПа',
-                            'Системы подогрева для предотвращения застывания нефтепродуктов',
-                            'Срок службы более 30 лет, минимальное обслуживание',
-                            'Высокая энергоэффективность для крупных энергетических объектов',
-                            'Бесканальная прокладка, экономия пространства'
-                          ][activeArea]}
+                          {h.areas.items[activeArea].info}
                         </p>
                       </div>
                     </div>
                   )}
                 </div>
                 <div className="text-center mt-6">
-                  <p className="text-sm text-gray-400">6 отраслей — одна технология</p>
+                  <p className="text-sm text-gray-400">{h?.areas.caption || '6 отраслей — одна технология'}</p>
                 </div>
               </div>
             </div>
@@ -234,19 +270,16 @@ export default function HomePage() {
           <div className="text-center mb-8 sm:mb-12">
             <div className="inline-flex items-center gap-2 px-3 py-1.5 bg-white/5 border border-white/10 text-white/70 text-xs sm:text-sm font-medium rounded-full mb-3 sm:mb-4">
               <Sparkles size={14} />
-              Преимущества
+              {h?.advantages.badge || 'Преимущества'}
             </div>
-            <h2 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-white mb-2 sm:mb-3">Почему выбирают нас</h2>
-            <p className="text-sm sm:text-base text-gray-400 max-w-lg mx-auto px-4">Качество, надёжность и комплексный подход к каждому проекту</p>
+            <h2 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-white mb-2 sm:mb-3">{h?.advantages.title || 'Почему выбирают нас'}</h2>
+            <p className="text-sm sm:text-base text-gray-400 max-w-lg mx-auto px-4">{h?.advantages.subtitle || 'Качество, надёжность и комплексный подход к каждому проекту'}</p>
           </div>
 
           <div className="max-w-3xl mx-auto space-y-2 sm:space-y-3">
-            {[
-              { icon: Shield, title: 'Качество по ГОСТ', desc: 'Вся продукция сертифицирована и соответствует ГОСТ 30732-2006. Многоступенчатый контроль качества на каждом этапе производства.', stat: '100%', statLabel: 'соответствие ГОСТ' },
-              { icon: Clock, title: '30 лет эксплуатации', desc: 'Подтверждённый срок службы предизолированных труб. Снижение аварийности тепловых сетей до 4 раз.', stat: '30+', statLabel: 'лет службы' },
-              { icon: Truck, title: 'Доставка по РФ', desc: 'Отгрузка со склада в Москве, доставка в любой регион России. Собственный автопарк и логистические партнёры.', stat: '60+', statLabel: 'регионов' },
-              { icon: Award, title: 'Техподдержка', desc: 'Консультации проектировщикам и помощь в подборе продукции. Бесплатный расчёт и подготовка документации.', stat: '24/7', statLabel: 'поддержка' },
-            ].map((item, i) => (
+            {(h?.advantages.items.length ? h.advantages.items : []).map((item, i) => {
+              const AccIcon = ADV_ICONS[item.icon] ?? Shield;
+              return (
               <div
                 key={i}
                 className={`bg-white/5 border rounded-xl overflow-hidden transition-all duration-300 ${
@@ -260,8 +293,8 @@ export default function HomePage() {
                   <div className={`w-10 h-10 sm:w-12 sm:h-12 rounded-xl flex items-center justify-center shrink-0 transition-all duration-300 ${
                     openAccordion === i ? 'bg-brand-500/30 scale-110' : 'bg-white/5'
                   }`}>
-                    <item.icon size={18} className={`sm:hidden transition-colors duration-300 ${openAccordion === i ? 'text-brand-400' : 'text-white/50'}`} />
-                    <item.icon size={22} className={`hidden sm:block transition-colors duration-300 ${openAccordion === i ? 'text-brand-400' : 'text-white/50'}`} />
+                    <AccIcon size={18} className={`sm:hidden transition-colors duration-300 ${openAccordion === i ? 'text-brand-400' : 'text-white/50'}`} />
+                    <AccIcon size={22} className={`hidden sm:block transition-colors duration-300 ${openAccordion === i ? 'text-brand-400' : 'text-white/50'}`} />
                   </div>
                   <div className="flex-1 min-w-0">
                     <h3 className="font-semibold text-white text-sm sm:text-base truncate">{item.title}</h3>
@@ -279,7 +312,8 @@ export default function HomePage() {
                   </div>
                 </div>
               </div>
-            ))}
+            );
+            })}
           </div>
         </div>
       </section>
@@ -294,31 +328,28 @@ export default function HomePage() {
         <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center mb-8 sm:mb-12 lg:mb-16">
             <h2 className="text-2xl sm:text-3xl lg:text-5xl font-bold text-white mb-2 sm:mb-4 px-4">
-              Цифры говорят <span className="text-brand-500">сами за себя</span>
+              {h?.stats.titleFirst || 'Цифры говорят'} <span className="text-brand-500">{h?.stats.titleAccent || 'сами за себя'}</span>
             </h2>
             <p className="text-sm sm:text-base lg:text-lg text-gray-400 max-w-2xl mx-auto px-4">
-              Более 18 лет мы создаём надёжные решения для тепловых сетей России
+              {h?.stats.subtitle || 'Более 18 лет мы создаём надёжные решения для тепловых сетей России'}
             </p>
           </div>
 
           {/* Animated stats grid */}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-6 lg:gap-8">
-            {[
-              { value: '50 000', unit: 'п.м.', label: 'труб произведено в 2024', color: 'from-red-500 to-orange-500' },
-              { value: '60+', unit: '', label: 'регионов поставки', color: 'from-blue-500 to-cyan-500' },
-              { value: '500', unit: '+', label: 'реализованных проектов', color: 'from-green-500 to-emerald-500' },
-              { value: '99.8', unit: '%', label: 'клиентов рекомендуют нас', color: 'from-purple-500 to-pink-500' },
-            ].map((stat, i) => (
+            {(h?.stats.items.length ? h.stats.items : []).map((stat, i) => {
+              const color = STAT_COLORS[i % STAT_COLORS.length];
+              return (
               <div
                 key={i}
                 className="group relative bg-white/5 backdrop-blur-sm border border-white/10 rounded-2xl p-4 sm:p-6 lg:p-8 hover:border-white/20 transition-all duration-500 overflow-hidden"
               >
                 {/* Gradient background on hover */}
-                <div className={`absolute inset-0 bg-gradient-to-br ${stat.color} opacity-0 group-hover:opacity-10 transition-opacity duration-500`} />
-                
+                <div className={`absolute inset-0 bg-gradient-to-br ${color} opacity-0 group-hover:opacity-10 transition-opacity duration-500`} />
+
                 <div className="relative">
                   <div className="flex items-baseline gap-1 mb-2">
-                    <span className={`text-2xl sm:text-4xl lg:text-5xl font-bold bg-gradient-to-r ${stat.color} bg-clip-text text-transparent`}>
+                    <span className={`text-2xl sm:text-4xl lg:text-5xl font-bold bg-gradient-to-r ${color} bg-clip-text text-transparent`}>
                       {stat.value}
                     </span>
                     {stat.unit && (
@@ -329,23 +360,34 @@ export default function HomePage() {
                 </div>
 
                 {/* Decorative corner */}
-                <div className={`absolute -top-10 -right-10 w-20 h-20 bg-gradient-to-br ${stat.color} rounded-full opacity-20 blur-2xl group-hover:opacity-40 transition-opacity duration-500`} />
+                <div className={`absolute -top-10 -right-10 w-20 h-20 bg-gradient-to-br ${color} rounded-full opacity-20 blur-2xl group-hover:opacity-40 transition-opacity duration-500`} />
               </div>
-            ))}
+              );
+            })}
+            {loading && !h ? (
+              [0, 1, 2, 3].map((i) => (
+                <div key={`sk-${i}`} className="bg-white/5 border border-white/10 rounded-2xl p-4 sm:p-6 lg:p-8 animate-pulse">
+                  <div className="h-8 w-2/3 bg-white/10 rounded mb-3" />
+                  <div className="h-4 w-full bg-white/5 rounded" />
+                </div>
+              ))
+            ) : !h?.stats.items.length ? (
+              <div className="col-span-full py-6 text-center text-sm text-gray-500">Нет данных</div>
+            ) : null}
           </div>
 
           {/* Bottom CTA */}
           <div className="mt-8 sm:mt-12 lg:mt-16 text-center px-4">
             <div className="inline-flex flex-col sm:flex-row items-center gap-3 sm:gap-4 bg-white/5 backdrop-blur-sm border border-white/10 rounded-2xl sm:rounded-full px-4 sm:px-6 py-4 sm:py-3">
-              <span className="text-gray-400 text-xs sm:text-sm text-center">Хотите стать частью нашей статистики?</span>
+              <span className="text-gray-400 text-xs sm:text-sm text-center">{h?.stats.ctaText || 'Хотите стать частью нашей статистики?'}</span>
               <LinkButton
-                to="/request"
+                to={h?.stats.ctaButtonLink || '/request'}
                 variant="primary"
                 size="sm"
                 iconRight={<ArrowRight size={16} />}
                 fullWidth
               >
-                Начать проект
+                {h?.stats.ctaButtonText || 'Начать проект'}
               </LinkButton>
             </div>
           </div>

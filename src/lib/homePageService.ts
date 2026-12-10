@@ -130,9 +130,34 @@ export async function saveHomeModel(model: HomePageModel, opts: { publish?: bool
   return homePageFromApi(page);
 }
 
-/** Публикует текущую версию страницы (после сохранения черновика). */
+/**
+ * Публикует страницу. Если страницы на сервере ещё нет — сначала создаёт её
+ * из текущей модели (POST /api/v1/admin/pages), затем публикует
+ * (POST /api/v1/admin/pages/{id}/publish) с актуальной version.
+ */
 export async function publishHomeModel(model: HomePageModel): Promise<HomePageModel> {
-  if (!model.pageId) throw new Error('Страница ещё не сохранена на сервере');
-  const page = await apiAdminPublishPage(model.pageId, model.version);
-  return homePageFromApi(page);
+  if (!model.pageId) {
+    return saveHomeModel(model, { publish: true });
+  }
+  try {
+    const page = await apiAdminPublishPage(model.pageId, model.version);
+    storePageId(page.id);
+    return homePageFromApi(page);
+  } catch (e) {
+    // Конфликт версии или изменившийся статус: перечитываем и повторяем
+    if (e instanceof ApiError && e.status === 409) {
+      const fresh = await apiAdminGetPage(model.pageId);
+      const page = await apiAdminPublishPage(fresh.id, fresh.version);
+      return homePageFromApi(page);
+    }
+    throw e;
+  }
+}
+
+/**
+ * Сохраняет модель и публикует её одной операцией (используется кнопкой
+ * «Опубликовать» — внутри учитывает создание страницы при её отсутствии).
+ */
+export async function saveAndPublishHomeModel(model: HomePageModel): Promise<HomePageModel> {
+  return saveHomeModel(model, { publish: true });
 }
