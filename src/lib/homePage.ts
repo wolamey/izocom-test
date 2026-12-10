@@ -294,8 +294,8 @@ function packExtra(d: Dict): string {
 /**
  * Кладёт packed-extra в выбранное штатное строковое поле payload.
  * Если основное поле занято обычным контентом — используется fallback,
- * затем второй fallback; если все заняты — content теряется молча,
- * поэтому fallback-поля подбираются так, чтобы они были свободны.
+ * затем второй fallback; если все заняты — packed-строка дописывается
+ * к primary через перевод строки (читатель вырезает её по маркеру).
  */
 function putPackedExtra(payload: Dict, primary: string, fallbacks: string[], ex: Dict): void {
   if (!Object.keys(ex).length) return;
@@ -329,6 +329,41 @@ function parsePackedInString(v: unknown): Dict | null {
   return null;
 }
 
+// ---------- Публичные утилиты для packed-полей (используются редактором) ----------
+
+/**
+ * Возвращает «чистое» значение строкового payload-поля: если в него был
+ * упакован packed-JSON (см. putPackedExtra), он вырезается и не попадает
+ * в UI/рендер.
+ */
+export function cleanPayloadString(v: unknown): string {
+  if (typeof v !== 'string') return '';
+  const idx = v.indexOf(PACK_PREFIX);
+  if (idx === -1) return v;
+  return v.slice(0, idx).replace(/\n+$/, '');
+}
+
+/** Добавляет запись в словарь, только если ключ ещё не занят непустым значением */
+export function setIfEmpty(d: Dict, key: string, value: unknown): void {
+  const cur = d[key];
+  if (cur === undefined || cur === null || cur === '') d[key] = value;
+}
+
+/** Удаляет ключ из словаря (для очистки служебных packed-полей перед сохранением) */
+export function removeKey(d: Dict, key: string): void {
+  delete d[key];
+}
+
+/** Если заголовок хранится конкатенацией «первая часть + акцент», отделяем акцент */
+function cleanHeadingPart(raw: string, first: string, accent: string): string {
+  const clean = raw.trim();
+  if (!first && !accent) return clean;
+  const combined = [first, accent].filter(Boolean).join(' ');
+  if (clean === combined) return first;
+  if (accent && clean.endsWith(accent)) return clean.slice(0, clean.length - accent.length).trim();
+  return clean || first;
+}
+
 // ---------- Разбор страницы API в модель редактора ----------
 
 export function homePageFromApi(page: PublicPage | AdminPageRead): HomePageModel {
@@ -353,13 +388,12 @@ export function homePageFromApi(page: PublicPage | AdminPageRead): HomePageModel
         // Каждая секция hero — один слайд слайдера.
         // extra читается из payload.extra либо из packed-JSON в text/eyebrow.
         const ex = extraOf(p, 'text', 'eyebrow');
-        const rawText = str(p.text);
         m.slides[heroCount] = {
           ...emptyHeroSlide(),
-          badge: str(ex.badge) || str(p.eyebrow),
+          badge: str(ex.badge) || cleanPayloadString(p.eyebrow),
           title: str(p.title),
           subtitle: str(ex.subtitle),
-          description: rawText.startsWith(PACK_PREFIX) ? '' : rawText,
+          description: cleanPayloadString(p.text),
           imageId: str(p.image_id),
           imageUrl: str(ex.image_url),
           primaryButtonText: str((p.primary_cta as Dict)?.label),
@@ -377,24 +411,24 @@ export function homePageFromApi(page: PublicPage | AdminPageRead): HomePageModel
         const ex = extraOf(p);
         m.catalog = {
           badge: str(ex.badge),
-          title: str(p.heading ?? ex.title),
+          title: cleanPayloadString(p.heading) || str(ex.title),
           subtitle: str(ex.subtitle),
           buttonText: str(ex.button_text),
-          buttonLink: str(ex.button_link) || '/products',
+          buttonLink: str(ex.button_link) || str((p.filter as Dict | undefined)?.button_link) || '/products',
         };
         break;
       }
       case 'features': {
         const ex = extraOf(p);
         if (ex.variant === 'areas') {
-          m.areasTitle = str(p.heading);
+          m.areasTitle = cleanPayloadString(p.heading);
           m.areasSubtitle = str(ex.subtitle);
           m.areasCaption = str(ex.caption);
           m.areas = ((p.items as Dict[]) ?? []).map((it) => {
             const iex = extraOf(it, 'icon');
             return {
               title: str(it.title),
-              desc: str(it.text),
+              desc: cleanPayloadString(it.text),
               info: str(iex.info ?? it.info),
               icon: str(iex.icon ?? it.icon),
             };
@@ -403,13 +437,13 @@ export function homePageFromApi(page: PublicPage | AdminPageRead): HomePageModel
         } else {
           m.advantages = {
             badge: str(ex.badge),
-            title: str(p.heading ?? ex.title),
+            title: cleanPayloadString(p.heading) || str(ex.title),
             subtitle: str(ex.subtitle),
             items: ((p.items as Dict[]) ?? []).map((it) => {
               const iex = extraOf(it, 'icon');
               return {
                 title: str(it.title),
-                desc: str(it.text),
+                desc: cleanPayloadString(it.text),
                 stat: str(iex.stat ?? it.stat),
                 statLabel: str(iex.stat_label ?? it.statLabel),
                 icon: str(iex.icon ?? it.icon),
@@ -426,7 +460,7 @@ export function homePageFromApi(page: PublicPage | AdminPageRead): HomePageModel
         // первая numbers-секция — «Цифры», вторая — плитка «Производства».
         const isProduction =
           ex.variant === 'production' ||
-          (ex.variant !== 'stats' && numbersCount > 0 && !str(ex.title_first) && !str(ex.title_accent) && !str(p.heading));
+          (ex.variant !== 'stats' && numbersCount > 0 && !str(ex.title_first) && !str(ex.title_accent) && !cleanPayloadString(p.heading));
         numbersCount += 1;
         if (isProduction) {
           m.production.tiles = ((p.items as Dict[]) ?? []).map((it) => ({
@@ -440,7 +474,7 @@ export function homePageFromApi(page: PublicPage | AdminPageRead): HomePageModel
           const firstFromList = packedList && typeof packedList[0] === 'string' ? packedList[0] : '';
           const accentFromList = packedList && typeof packedList[1] === 'string' ? packedList[1] : '';
           m.stats = {
-            titleFirst: str(ex.title_first) || firstFromList || str(p.heading),
+            titleFirst: str(ex.title_first) || firstFromList || cleanPayloadString(p.heading),
             titleAccent: str(ex.title_accent) || accentFromList,
             subtitle: str(ex.subtitle),
             items: ((p.items as Dict[]) ?? []).map((it) => ({
@@ -469,8 +503,8 @@ export function homePageFromApi(page: PublicPage | AdminPageRead): HomePageModel
           m.about = {
             ...m.about,
             badge: str(ex.badge),
-            title: str(p.heading),
-            text1: str(ex.text1 ?? p.body),
+            title: cleanPayloadString(p.heading),
+            text1: str(ex.text1) || cleanPayloadString(p.body),
             text2: str(ex.text2),
             primaryButtonText: str(ex.primary_button_text),
             primaryButtonLink: str(ex.primary_button_link) || '/about',
@@ -482,8 +516,8 @@ export function homePageFromApi(page: PublicPage | AdminPageRead): HomePageModel
         } else {
           m.production = {
             ...m.production,
-            title: str(p.heading),
-            text: str(p.body),
+            title: cleanPayloadString(p.heading),
+            text: cleanPayloadString(p.body),
             list: (readList(p, 'list') ?? readList(ex, 'list') ?? []).length
               ? strList(readList(p, 'list') ?? readList(ex, 'list'))
               : strList(ex.list),
@@ -502,8 +536,8 @@ export function homePageFromApi(page: PublicPage | AdminPageRead): HomePageModel
         if (variant === 'apts') {
           m.apts = {
             badge: str(ex.badge),
-            title: str(p.heading),
-            text: str(p.text),
+            title: cleanPayloadString(p.heading),
+            text: cleanPayloadString(p.text),
             linkText: str((p.button as Dict)?.label),
             linkUrl: str((p.button as Dict)?.url),
             logoId: str(ex.logo_id),
@@ -516,7 +550,7 @@ export function homePageFromApi(page: PublicPage | AdminPageRead): HomePageModel
           const accentFromList = packedList && typeof packedList[1] === 'string' ? packedList[1] : '';
           m.cta = {
             badge: str(ex.badge),
-            titleFirst: str(ex.title_first) || firstFromList || str(p.heading),
+            titleFirst: str(ex.title_first) || firstFromList || cleanHeadingPart(str(p.heading), str(ex.title_first), str(ex.title_accent)),
             titleAccent: str(ex.title_accent) || accentFromList,
             text: str(p.text),
             benefits: Array.isArray(ex.benefits)
@@ -532,7 +566,7 @@ export function homePageFromApi(page: PublicPage | AdminPageRead): HomePageModel
       }
       case 'dealers': {
         const ex = extraOf(p);
-        m.dealers = { badge: str(ex.badge), title: str(p.heading), subtitle: str(ex.subtitle) };
+        m.dealers = { badge: str(ex.badge), title: cleanPayloadString(p.heading), subtitle: str(ex.subtitle) };
         break;
       }
       default:

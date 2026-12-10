@@ -2,6 +2,8 @@
 // Единая точка доступа к бэкенду: авторизация, хранилище токенов,
 // автоматический рефреш access-токена при 401 и логаут при просроке сессии.
 
+import type { Dict } from './types';
+
 export const API_BASE_URL: string =
   ((import.meta as any).env?.VITE_API_BASE_URL as string | undefined)?.replace(/\/+$/, '') ||
   'https://api.izocom.dev-regiuslab.by';
@@ -455,6 +457,18 @@ export interface AdminPageRead {
   version: number;
   published_at: string | null;
   sections: AdminPageSectionRead[];
+}
+
+/** Краткое представление страницы в списке админки */
+export interface AdminPageListItem {
+  id: string;
+  slug: string;
+  title: string;
+  template?: string;
+  status?: PageStatus;
+  version?: number;
+  published_at?: string | null;
+  updated_at?: string | null;
 }
 
 /** Секция в формате записи клиента (Create/UpdatePageRequest.sections[]) */
