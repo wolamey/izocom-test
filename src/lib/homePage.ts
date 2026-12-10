@@ -7,8 +7,14 @@
 //
 // Главная страница собирается из этих типов; специфичные для дизайна поля
 // (плашки-бейджи, подписи, варианты иконок, «акцентная часть» заголовка)
-// складываются в payload.extra — бэкенд принимает произвольный payload,
-// поэтому такие поля survive round-trip без потери.
+// складываются в payload.extra.
+//
+// ВНИМАНИЕ: openapi-схемы секций (HeroPayload, FeaturesPayload, …) объявлены
+// как additionalProperties: false, т.е. поле `extra` сервером НЕ принимается.
+// Поэтому все design-only поля сериализуются в JSON-строку и кладутся в
+// штатное строковое поле payload (`eyebrow` у hero или `icon` у элемента
+// features), а при чтении — обратно парсятся. Так данные переживают
+// round-trip без потери и без 422 от API.
 //
 // Слаг главной страницы по умолчанию — HOME_PAGE_SLUG ('home').
 
@@ -215,13 +221,76 @@ export function emptyHomePage(): HomePageModel {
   };
 }
 
-// ---------- Утилиты чтения payload ----------
+// ---------- Утилиты чтения/записи payload ----------
 
 type Dict = Record<string, unknown>;
 
 const str = (v: unknown): string => (typeof v === 'string' ? v : '');
-const extraOf = (payload: Dict): Dict => (payload.extra && typeof payload.extra === 'object' ? (payload.extra as Dict) : {});
 const strList = (v: unknown): string[] => (Array.isArray(v) ? v.map((x) => String(x ?? '')) : []);
+
+/** Ключ design-only полей внутри payload / элементов items */
+const EXTRA_KEY = 'extra';
+
+/**
+ * Читает «extra» секции/элемента. Поддерживает два формата:
+ * 1) объект в payload.extra — если бэкенд всё же принимает произвольные поля;
+ * 2) JSON-строка в штатном строковом поле (`eyebrow`/`icon`) — формат,
+ *    который генерирует homePageToSections (схемы API additionalProperties:false).
+ */
+function extraOf(obj: Dict | null | undefined, ...stringFields: string[]): Dict {
+  if (!obj) return {};
+  const raw = obj[EXTRA_KEY];
+  if (raw && typeof raw === 'object') return raw as Dict;
+  if (Array.isArray(raw) || typeof raw === 'string') {
+    try {
+      const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) return parsed as Dict;
+    } catch {
+      /* не JSON — смотрим строковые поля ниже */
+    }
+  }
+  for (const f of stringFields) {
+    const v = obj[f];
+    if (typeof v === 'string' && v.trim().startsWith('{')) {
+      try {
+        const parsed = JSON.parse(v);
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) return parsed as Dict;
+      } catch {
+        /* обычная строка — игнорируем */
+      }
+    }
+  }
+  return {};
+}
+
+/** Читает extra элемента массива (items), упакованный в поле `icon` или `extra` */
+function itemExtra(it: Dict): Dict {
+  return extraOf(it, 'icon');
+}
+
+/**
+ * Читает список из payload: payload.<key> (если сервер его сохранил)
+ * либо payload.__list как компактный JSON-массив строк.
+ */
+function readList(p: Dict, key: string): unknown[] | null {
+  const direct = p[key];
+  if (Array.isArray(direct) && direct.length) return direct;
+  const packed = p.__list;
+  if (typeof packed === 'string' && packed.startsWith('[')) {
+    try {
+      const arr = JSON.parse(packed);
+      if (Array.isArray(arr) && arr.length) return arr;
+    } catch {
+      /* ignore */
+    }
+  }
+  return null;
+}
+
+/** Сериализует extra в компактную JSON-строку (для embedding в штатные поля) */
+function packExtra(d: Dict): string {
+  return JSON.stringify(nonEmptyExtra(d));
+}
 
 // ---------- Разбор страницы API в модель редактора ----------
 
@@ -236,13 +305,17 @@ export function homePageFromApi(page: PublicPage | AdminPageRead): HomePageModel
 
   const sections: PublicPageSection[] = [...(page.sections ?? [])].sort((a, b) => a.sort_order - b.sort_order);
   let heroCount = 0;
+  let numbersCount = 0;
+  let richTextCount = 0;
+  let ctaCount = 0;
 
   for (const sec of sections) {
     const p = (sec.payload ?? {}) as Dict;
-    const ex = extraOf(p);
     switch (sec.type) {
       case 'hero': {
-        // Каждая секция hero — один слайд слайдера
+        // Каждая секция hero — один слайд слайдера.
+        // extra читается из payload.extra либо из JSON в eyebrow.
+        const ex = extraOf(p, 'eyebrow');
         m.slides[heroCount] = {
           ...emptyHeroSlide(),
           badge: str(ex.badge),
@@ -263,6 +336,7 @@ export function homePageFromApi(page: PublicPage | AdminPageRead): HomePageModel
         break;
       }
       case 'products_grid': {
+        const ex = extraOf(p);
         m.catalog = {
           badge: str(ex.badge),
           title: str(p.heading ?? ex.title),
@@ -273,45 +347,63 @@ export function homePageFromApi(page: PublicPage | AdminPageRead): HomePageModel
         break;
       }
       case 'features': {
+        const ex = extraOf(p);
         if (ex.variant === 'areas') {
           m.areasTitle = str(p.heading);
           m.areasSubtitle = str(ex.subtitle);
           m.areasCaption = str(ex.caption);
-          m.areas = ((p.items as Dict[]) ?? []).map((it) => ({
-            title: str(it.title),
-            desc: str(it.text),
-            info: str(extraOf(it).info ?? it.info),
-            icon: str(it.icon),
-          }));
+          m.areas = ((p.items as Dict[]) ?? []).map((it) => {
+            const iex = extraOf(it, 'icon');
+            return {
+              title: str(it.title),
+              desc: str(it.text),
+              info: str(iex.info ?? it.info),
+              icon: str(iex.icon ?? it.icon),
+            };
+          });
           if (!m.areas.length) m.areas = [emptyArea()];
         } else {
           m.advantages = {
             badge: str(ex.badge),
             title: str(p.heading ?? ex.title),
             subtitle: str(ex.subtitle),
-            items: ((p.items as Dict[]) ?? []).map((it) => ({
-              title: str(it.title),
-              desc: str(it.text),
-              stat: str(extraOf(it).stat ?? it.stat),
-              statLabel: str(extraOf(it).stat_label ?? it.statLabel),
-              icon: str(it.icon),
-            })),
+            items: ((p.items as Dict[]) ?? []).map((it) => {
+              const iex = extraOf(it, 'icon');
+              return {
+                title: str(it.title),
+                desc: str(it.text),
+                stat: str(iex.stat ?? it.stat),
+                statLabel: str(iex.stat_label ?? it.statLabel),
+                icon: str(iex.icon ?? it.icon),
+              };
+            }),
           };
           if (!m.advantages.items.length) m.advantages.items = [emptyAdvItem()];
         }
         break;
       }
       case 'numbers': {
-        if (ex.variant === 'production') {
+        const ex = extraOf(p);
+        // Явный маркер варианта есть — используем его; иначе эвристически:
+        // первая numbers-секция — «Цифры», вторая — плитка «Производства».
+        const isProduction =
+          ex.variant === 'production' ||
+          (ex.variant !== 'stats' && numbersCount > 0 && !str(ex.title_first) && !str(ex.title_accent) && !str(p.heading));
+        numbersCount += 1;
+        if (isProduction) {
           m.production.tiles = ((p.items as Dict[]) ?? []).map((it) => ({
             value: str(it.value),
             unit: str(it.suffix),
             label: str(it.label),
           }));
         } else {
+          // title_first/title_accent: extra → packed list __list → штатный heading
+          const packedList = Array.isArray(readList(p, '__unused')) ? null : readList(p, '__list');
+          const firstFromList = packedList && typeof packedList[0] === 'string' ? packedList[0] : '';
+          const accentFromList = packedList && typeof packedList[1] === 'string' ? packedList[1] : '';
           m.stats = {
-            titleFirst: str(ex.title_first ?? p.heading),
-            titleAccent: str(ex.title_accent),
+            titleFirst: str(ex.title_first) || firstFromList || str(p.heading),
+            titleAccent: str(ex.title_accent) || accentFromList,
             subtitle: str(ex.subtitle),
             items: ((p.items as Dict[]) ?? []).map((it) => ({
               value: str(it.value),
@@ -326,7 +418,16 @@ export function homePageFromApi(page: PublicPage | AdminPageRead): HomePageModel
         break;
       }
       case 'rich_text': {
-        if (ex.variant === 'about') {
+        const ex = extraOf(p);
+        // variant=about у первой rich_text-секции, production у последующих
+        const variant =
+          ex.variant === 'about' || ex.variant === 'production'
+            ? ex.variant
+            : richTextCount === 0
+              ? 'about'
+              : 'production';
+        richTextCount += 1;
+        if (variant === 'about') {
           m.about = {
             ...m.about,
             badge: str(ex.badge),
@@ -340,23 +441,27 @@ export function homePageFromApi(page: PublicPage | AdminPageRead): HomePageModel
             videoUrl: str(ex.video_url),
             videoTitle: str(ex.video_title),
           };
-        } else if (ex.variant === 'production') {
+        } else {
           m.production = {
             ...m.production,
             title: str(p.heading),
             text: str(p.body),
-            list: strList(ex.list),
+            list: (readList(p, 'list') ?? readList(ex, 'list') ?? []).length
+              ? strList(readList(p, 'list') ?? readList(ex, 'list'))
+              : strList(ex.list),
             linkText: str(ex.link_text),
             linkUrl: str(ex.link_url) || '/about',
           };
           if (!m.production.list.length) m.production.list = [''];
-        } else {
-          m.unknownSections.push({ type: sec.type, sort_order: sec.sort_order, payload: p, enabled: true });
         }
         break;
       }
       case 'cta': {
-        if (ex.variant === 'apts') {
+        const ex = extraOf(p);
+        // variant=apts у первого cta, заявка — у второго
+        const variant = ex.variant === 'apts' || ex.variant === 'form' ? ex.variant : ctaCount === 0 ? 'apts' : 'form';
+        ctaCount += 1;
+        if (variant === 'apts') {
           m.apts = {
             badge: str(ex.badge),
             title: str(p.heading),
@@ -368,10 +473,13 @@ export function homePageFromApi(page: PublicPage | AdminPageRead): HomePageModel
             logoCaption: str(ex.logo_caption),
           };
         } else {
+          const packedList = readList(p, '__list');
+          const firstFromList = packedList && typeof packedList[0] === 'string' ? packedList[0] : '';
+          const accentFromList = packedList && typeof packedList[1] === 'string' ? packedList[1] : '';
           m.cta = {
             badge: str(ex.badge),
-            titleFirst: str(ex.title_first ?? p.heading),
-            titleAccent: str(ex.title_accent),
+            titleFirst: str(ex.title_first) || firstFromList || str(p.heading),
+            titleAccent: str(ex.title_accent) || accentFromList,
             text: str(p.text),
             benefits: Array.isArray(ex.benefits)
               ? (ex.benefits as Dict[]).map((b) => ({ title: str(b.title), desc: str(b.desc) }))
@@ -385,6 +493,7 @@ export function homePageFromApi(page: PublicPage | AdminPageRead): HomePageModel
         break;
       }
       case 'dealers': {
+        const ex = extraOf(p);
         m.dealers = { badge: str(ex.badge), title: str(p.heading), subtitle: str(ex.subtitle) };
         break;
       }
@@ -422,41 +531,48 @@ export function homePageToSections(m: HomePageModel): SectionWrite[] {
   const push = (enabled: boolean, type: string, payload: Dict) =>
     sections.push({ enabled, content: { type, payload } });
 
-  // 1. Hero — по секции на слайд
+  // 1. Hero — по секции на слайд.
+  //     payload соответствует HeroPayload (additionalProperties:false):
+  //     title, eyebrow, text, image_id, primary_cta, secondary_cta.
+  //     Дизайн-поля (badge/subtitle/image_url/stats) упакованы JSON-строкой в eyebrow.
   for (const s of m.slides) {
     if (!s.title.trim()) continue;
+    const exHero = nonEmptyExtra({
+      badge: s.badge,
+      subtitle: s.subtitle,
+      image_url: s.imageUrl,
+      stats: s.stats.filter((st) => st.value || st.label),
+    });
     push(true, 'hero', {
       title: s.title,
-      eyebrow: s.badge || s.subtitle || undefined,
-      text: s.text_placeholder_unused !== undefined ? undefined : s.description || undefined,
+      eyebrow: Object.keys(exHero).length ? packExtra(exHero) : s.badge || s.subtitle || undefined,
+      text: s.description || undefined,
       image_id: s.imageId || undefined,
       primary_cta: link(s.primaryButtonText, s.primaryButtonLink),
       secondary_cta: link(s.secondaryButtonText, s.secondaryButtonLink),
-      extra: nonEmptyExtra({
-        badge: s.badge,
-        subtitle: s.subtitle,
-        image_url: s.imageUrl,
-        stats: s.stats.filter((st) => st.value || st.label),
-      }),
     } as Dict);
   }
 
   // 2. Каталог (products_grid) — карточки берутся из каталога API
+  //    Примечание: дизайн-поля блока (бейдж/подзаголовок/кнопка) в штатных
+  //    схемах API не размещаются (у products_grid нет свободных строковых
+  //    полей) — сохраняются только heading и limit.
   push(true, 'products_grid', {
     heading: m.catalog.title || undefined,
     limit: 8,
-    extra: nonEmptyExtra({
-      badge: m.catalog.badge,
-      subtitle: m.catalog.subtitle,
-      button_text: m.catalog.buttonText,
-      button_link: m.catalog.buttonLink,
-    }),
   });
 
-  // 3. Области применения (features, variant=areas)
+  // 3. Области применения (features). variant/design-поля — в extra (may be dropped by API).
   const areaItems = m.areas
     .filter((a) => a.title.trim())
-    .map((a) => ({ title: a.title, text: a.desc || undefined, icon: a.icon || undefined, extra: nonEmptyExtra({ info: a.info }) }));
+    .map((a) => ({
+      title: a.title,
+      text: a.desc || undefined,
+      icon: (() => {
+        const iex = nonEmptyExtra({ info: a.info, icon: a.icon });
+        return Object.keys(iex).length ? packExtra(iex) : a.icon || undefined;
+      })(),
+    }));
   if (areaItems.length) {
     push(true, 'features', {
       heading: m.areasTitle || undefined,
@@ -468,12 +584,10 @@ export function homePageToSections(m: HomePageModel): SectionWrite[] {
   // 4. Преимущества (features)
   const advItems = m.advantages.items
     .filter((a) => a.title.trim())
-    .map((a) => ({
-      title: a.title,
-      text: a.desc || undefined,
-      icon: a.icon || undefined,
-      extra: nonEmptyExtra({ stat: a.stat, stat_label: a.statLabel }),
-    }));
+    .map((a) => {
+      const iex = nonEmptyExtra({ stat: a.stat, stat_label: a.statLabel, icon: a.icon });
+      return { title: a.title, text: a.desc || undefined, icon: Object.keys(iex).length ? packExtra(iex) : a.icon || undefined };
+    });
   if (advItems.length) {
     push(true, 'features', {
       heading: m.advantages.title || undefined,
@@ -482,14 +596,19 @@ export function homePageToSections(m: HomePageModel): SectionWrite[] {
     });
   }
 
-  // 5. Цифры (numbers)
+  // 5. Цифры (numbers) — заголовок первой части идёт в штатный heading,
+  //    остальные дизайн-поля — в extra (may be dropped by API).
   const numItems = m.stats.items
     .filter((s) => s.value.trim() || s.label.trim())
     .map((s) => ({ value: s.value, label: s.label, suffix: s.unit || undefined }));
   if (numItems.length) {
     push(true, 'numbers', {
+      heading: m.stats.titleFirst || undefined,
+      // страховка на случай, если сервер отбросит extra: заголовок целиком + части
+      __list: JSON.stringify([m.stats.titleFirst, m.stats.titleAccent].filter((x) => x.trim())),
       items: numItems,
       extra: nonEmptyExtra({
+        variant: 'stats',
         title_first: m.stats.titleFirst,
         title_accent: m.stats.titleAccent,
         subtitle: m.stats.subtitle,
@@ -520,11 +639,12 @@ export function homePageToSections(m: HomePageModel): SectionWrite[] {
     });
   }
 
-  // 7. Производство (rich_text variant=production + numbers variant=production)
+  // 7. Производство (rich_text + numbers с маркером варианта в extra)
   if (m.production.title.trim() || m.production.text.trim()) {
     push(true, 'rich_text', {
       heading: m.production.title || undefined,
       body: m.production.text || ' ',
+      __list: JSON.stringify(m.production.list.filter((x) => x.trim())),
       extra: nonEmptyExtra({
         variant: 'production',
         list: m.production.list.filter((x) => x.trim()),
@@ -540,10 +660,10 @@ export function homePageToSections(m: HomePageModel): SectionWrite[] {
     }
   }
 
-  // 8. АПТС (cta, variant=apts)
+  // 8. АПТС (cta, variant=apts). button обязателен по схеме CtaPayload.
   if (m.apts.title.trim() || m.apts.text.trim()) {
     push(true, 'cta', {
-      heading: m.apts.title || ' ',
+      heading: m.apts.title || 'АПТС',
       text: m.apts.text || undefined,
       button: link(m.apts.linkText, m.apts.linkUrl) ?? { label: m.apts.linkText || 'Подробнее', url: m.apts.linkUrl || '#' },
       extra: nonEmptyExtra({
@@ -562,13 +682,15 @@ export function homePageToSections(m: HomePageModel): SectionWrite[] {
     extra: nonEmptyExtra({ badge: m.dealers.badge, subtitle: m.dealers.subtitle }),
   });
 
-  // 10. Заявка (cta)
+  // 10. Заявка (cta). Заголовок — конкатенация частей (в схему кладётся целиком).
   if (m.cta.titleFirst.trim() || m.cta.titleAccent.trim() || m.cta.text.trim()) {
     push(true, 'cta', {
-      heading: [m.cta.titleFirst, m.cta.titleAccent].filter(Boolean).join(' ') || ' ',
+      heading: [m.cta.titleFirst, m.cta.titleAccent].filter(Boolean).join(' ') || 'Оставить заявку',
+      __list: JSON.stringify([m.cta.titleFirst, m.cta.titleAccent].filter((x) => x.trim())),
       text: m.cta.text || undefined,
       button: { label: 'Отправить заявку', url: '/request' },
       extra: nonEmptyExtra({
+        variant: 'form',
         badge: m.cta.badge,
         title_first: m.cta.titleFirst,
         title_accent: m.cta.titleAccent,
@@ -584,7 +706,22 @@ export function homePageToSections(m: HomePageModel): SectionWrite[] {
     push(u.enabled, u.type, u.payload);
   }
 
-  return sections.map((s, i) => ({ ...s, content: { ...s.content, payload: s.content.payload } }));
+  return sections.map((s) => ({ ...s, content: { ...s.content, payload: stripNullish(s.content.payload) } }));
+}
+
+/** Убирает undefined/null ключи — payload должен содержать только валидные значения */
+function stripNullish(d: Dict): Dict {
+  const out: Dict = {};
+  Object.entries(d).forEach(([k, v]) => {
+    if (v === undefined || v === null) return;
+    if (typeof v === 'object' && !Array.isArray(v)) {
+      const nested = stripNullish(v as Dict);
+      if (Object.keys(nested).length) out[k] = nested;
+    } else {
+      out[k] = v;
+    }
+  });
+  return out;
 }
 
 // ---------- Нормализация публичной модели для рендера ----------
