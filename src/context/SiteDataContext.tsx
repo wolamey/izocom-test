@@ -11,7 +11,8 @@ import {
   apiPublicPage,
   apiSite,
 } from '../lib/api';
-import type { PublicCategory, PublicDealer, PublicNewsItem, SiteRead } from '../lib/api';
+import type { PublicCategory, PublicDealer, PublicNewsItem, PublicProductListItem, SiteRead } from '../lib/api';
+import { apiProducts } from '../lib/api';
 import { HOME_PAGE_SLUG } from '../lib/homePage';
 import type { RenderableHome } from '../lib/homePage';
 import { toRenderable } from '../lib/homePage';
@@ -25,6 +26,8 @@ interface SiteDataContextValue {
   categories: PublicCategory[];
   dealers: PublicDealer[];
   news: PublicNewsItem[];
+  /** Товары каталога (для карточек «Что производим» на главной) */
+  products: PublicProductListItem[];
   reload: () => void;
 }
 
@@ -38,6 +41,7 @@ export function SiteDataProvider({ children }: { children: ReactNode }) {
   const [categories, setCategories] = useState<PublicCategory[]>([]);
   const [dealers, setDealers] = useState<PublicDealer[]>([]);
   const [news, setNews] = useState<PublicNewsItem[]>([]);
+  const [products, setProducts] = useState<PublicProductListItem[]>([]);
   const [tick, setTick] = useState(0);
 
   useEffect(() => {
@@ -54,16 +58,18 @@ export function SiteDataProvider({ children }: { children: ReactNode }) {
         apiCategories(),
         apiDealers(),
         apiNews({ page: 1, limit: 10 }),
+        apiProducts({ page: 1, limit: 8 }),
       ]);
 
       if (cancelled) return;
 
-      const [rSite, rHome, rCats, rDealers, rNews] = results;
+      const [rSite, rHome, rCats, rDealers, rNews, rProducts] = results;
       if (rSite.status === 'fulfilled') setSite(rSite.value);
       if (rHome.status === 'fulfilled') setHome(toRenderable(rHome.value));
       if (rCats.status === 'fulfilled') setCategories(rCats.value);
       if (rDealers.status === 'fulfilled') setDealers(rDealers.value);
       if (rNews.status === 'fulfilled') setNews(rNews.value.data);
+      if (rProducts.status === 'fulfilled') setProducts(rProducts.value.data);
 
       const failed = results.filter((r) => r.status === 'rejected');
       if (failed.length === results.length && failed.length > 0) {
@@ -91,6 +97,7 @@ export function SiteDataProvider({ children }: { children: ReactNode }) {
         categories,
         dealers,
         news,
+        products,
         reload: () => setTick((t) => t + 1),
       }}
     >
