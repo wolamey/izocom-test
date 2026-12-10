@@ -1,0 +1,106 @@
+// Глобальный контекст публичных данных с API.
+// Все данные берутся только из Изоком Пласт API — моковых данных нет.
+// Если бэкенд недоступен или данных ещё нет — показываем пустые состояния.
+
+import { createContext, useContext, useEffect, useState } from 'react';
+import type { ReactNode } from 'react';
+import {
+  apiCategories,
+  apiDealers,
+  apiNews,
+  apiPublicPage,
+  apiSite,
+} from '../lib/api';
+import type { PublicCategory, PublicDealer, PublicNewsItem, SiteRead } from '../lib/api';
+import { HOME_PAGE_SLUG } from '../lib/homePage';
+import type { RenderableHome } from '../lib/homePage';
+import { toRenderable } from '../lib/homePage';
+
+interface SiteDataContextValue {
+  loading: boolean;
+  /** ошибка загрузки (string) или null */
+  error: string | null;
+  site: SiteRead | null;
+  home: RenderableHome | null;
+  categories: PublicCategory[];
+  dealers: PublicDealer[];
+  news: PublicNewsItem[];
+  reload: () => void;
+}
+
+const SiteDataContext = createContext<SiteDataContextValue | null>(null);
+
+export function SiteDataProvider({ children }: { children: ReactNode }) {
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [site, setSite] = useState<SiteRead | null>(null);
+  const [home, setHome] = useState<RenderableHome | null>(null);
+  const [categories, setCategories] = useState<PublicCategory[]>([]);
+  const [dealers, setDealers] = useState<PublicDealer[]>([]);
+  const [news, setNews] = useState<PublicNewsItem[]>([]);
+  const [tick, setTick] = useState(0);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      setLoading(true);
+      setError(null);
+
+      // Каждый источник грузим независимо: падение одного не должно
+      // обнулять остальные блоки страницы.
+      const results = await Promise.allSettled([
+        apiSite(),
+        apiPublicPage(HOME_PAGE_SLUG),
+        apiCategories(),
+        apiDealers(),
+        apiNews({ page: 1, limit: 10 }),
+      ]);
+
+      if (cancelled) return;
+
+      const [rSite, rHome, rCats, rDealers, rNews] = results;
+      if (rSite.status === 'fulfilled') setSite(rSite.value);
+      if (rHome.status === 'fulfilled') setHome(toRenderable(rHome.value));
+      if (rCats.status === 'fulfilled') setCategories(rCats.value);
+      if (rDealers.status === 'fulfilled') setDealers(rDealers.value);
+      if (rNews.status === 'fulfilled') setNews(rNews.value.data);
+
+      const failed = results.filter((r) => r.status === 'rejected');
+      if (failed.length === results.length && failed.length > 0) {
+        const e = (failed[0] as PromiseRejectedResult).reason;
+        setError(e instanceof Error ? e.message : 'Не удалось загрузить данные с сервера');
+      } else if (failed.length > 0) {
+        const e = (failed[0] as PromiseRejectedResult).reason;
+        setError(e instanceof Error ? e.message : 'Часть данных не удалось загрузить');
+      }
+
+      setLoading(false);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [tick]);
+
+  return (
+    <SiteDataContext.Provider
+      value={{
+        loading,
+        error,
+        site,
+        home,
+        categories,
+        dealers,
+        news,
+        reload: () => setTick((t) => t + 1),
+      }}
+    >
+      {children}
+    </SiteDataContext.Provider>
+  );
+}
+
+export function useSiteData(): SiteDataContextValue {
+  const ctx = useContext(SiteDataContext);
+  if (!ctx) throw new Error('useSiteData должен вызываться внутри <SiteDataProvider>');
+  return ctx;
+}

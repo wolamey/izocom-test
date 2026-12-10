@@ -249,3 +249,276 @@ export async function apiLogout(): Promise<void> {
     setTokens(null, null);
   }
 }
+
+// ---------- Медиафайлы ----------
+
+export interface MediaRead {
+  id: string;
+  original_name: string;
+  mime: string;
+  size: number;
+  url: string;
+  created_at: string;
+  updated_at: string;
+  width?: number | null;
+  height?: number | null;
+  alt?: string | null;
+  title?: string | null;
+}
+
+/** Загружает файл в медиохранилище, возвращает id и публичный url (/media/{storage_key}) */
+export async function apiUploadMedia(file: File, meta: { alt?: string; title?: string } = {}): Promise<MediaRead> {
+  const fd = new FormData();
+  fd.append('file', file);
+  if (meta.alt) fd.append('alt', meta.alt);
+  if (meta.title) fd.append('title', meta.title);
+  const res = await apiRequest<{ data: MediaRead }>('/api/v1/admin/media/upload', {
+    method: 'POST',
+    auth: true,
+    body: fd,
+  });
+  return res.data;
+}
+
+/** Абсолютный URL для относительных ссылок вида /media/... из ответов API */
+export function resolveApiUrl(url: string | null | undefined): string {
+  if (!url) return '';
+  return /^https?:\/\//i.test(url) ? url : `${API_BASE_URL}${url.startsWith('/') ? '' : '/'}${url}`;
+}
+
+// ---------- Публичные данные (страницы / сайт / справочники) ----------
+
+export interface SectionLink {
+  label: string;
+  url: string;
+}
+
+export interface SectionBackground {
+  color?: string | null;
+  image_id?: string | null;
+}
+
+export interface PublicSeo {
+  title?: string | null;
+  description?: string | null;
+  canonical?: string | null;
+  robots: string;
+  og_image_url?: string | null;
+}
+
+export interface PublicPageSection {
+  id: string;
+  type: string;
+  sort_order: number;
+  payload: Record<string, unknown>;
+}
+
+export interface PublicPage {
+  id: string;
+  slug: string;
+  title: string;
+  template: string;
+  published_at: string;
+  seo?: PublicSeo | null;
+  sections: PublicPageSection[];
+}
+
+export interface PublicMenuItem {
+  id: string;
+  label: string;
+  url: string;
+  sort_order: number;
+  children?: PublicMenuItem[];
+}
+
+export interface PublicMenu {
+  key: string;
+  title: string;
+  items?: PublicMenuItem[];
+}
+
+export interface SiteRead {
+  settings: Record<string, unknown>;
+  menus: PublicMenu[];
+}
+
+/** Публичная страница по slug (например «home»). 404 — если страница не создана/не опубликована */
+export async function apiPublicPage(slug: string): Promise<PublicPage> {
+  const res = await apiRequest<{ data: PublicPage }>(`/api/v1/public/pages/${encodeURIComponent(slug)}`);
+  return res.data;
+}
+
+export async function apiSite(): Promise<SiteRead> {
+  const res = await apiRequest<{ data: SiteRead }>('/api/v1/public/site');
+  return res.data;
+}
+
+export interface PaginationMeta {
+  total: number;
+  page: number;
+  limit: number;
+}
+
+export interface PublicCategory {
+  id: string;
+  slug: string;
+  title: string;
+  description?: string | null;
+  sort_order: number;
+  image?: { url: string; alt?: string | null } | null;
+  children?: PublicCategory[];
+}
+
+export async function apiCategories(): Promise<PublicCategory[]> {
+  const res = await apiRequest<{ data: PublicCategory[] }>('/api/v1/public/categories');
+  return res.data;
+}
+
+export interface PublicDealer {
+  id: string;
+  country: string;
+  region?: string | null;
+  city: string;
+  name: string;
+  contacts: Record<string, unknown>;
+  address?: string | null;
+  website?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
+  sort_order: number;
+}
+
+export async function apiDealers(params: { country?: string; region?: string; city?: string } = {}): Promise<PublicDealer[]> {
+  const qs = new URLSearchParams();
+  Object.entries(params).forEach(([k, v]) => v && qs.set(k, v));
+  const res = await apiRequest<{ data: PublicDealer[] }>(`/api/v1/public/dealers${qs.toString() ? `?${qs}` : ''}`);
+  return res.data;
+}
+
+export interface PublicNewsItem {
+  id: string;
+  slug: string;
+  title: string;
+  excerpt?: string | null;
+  cover?: { url: string; alt?: string | null } | null;
+  tags: { id?: string; name?: string; slug?: string }[];
+  published_at: string;
+}
+
+export async function apiNews(params: { page?: number; limit?: number; tag?: string } = {}): Promise<{ data: PublicNewsItem[]; meta: PaginationMeta }> {
+  const qs = new URLSearchParams();
+  if (params.page) qs.set('page', String(params.page));
+  if (params.limit) qs.set('limit', String(params.limit));
+  if (params.tag) qs.set('tag', params.tag);
+  return apiRequest(`/api/v1/public/news${qs.toString() ? `?${qs}` : ''}`);
+}
+
+export interface PublicProductListItem {
+  id: string;
+  slug: string;
+  title: string;
+  category: { id: string; slug: string; title: string };
+  summary?: string | null;
+  image?: { url: string; alt?: string | null } | null;
+}
+
+export async function apiProducts(
+  params: { page?: number; limit?: number; category?: string; featured?: boolean } = {},
+): Promise<{ data: PublicProductListItem[]; meta: PaginationMeta }> {
+  const qs = new URLSearchParams();
+  if (params.page) qs.set('page', String(params.page));
+  if (params.limit) qs.set('limit', String(params.limit));
+  if (params.category) qs.set('category', params.category);
+  if (params.featured !== undefined) qs.set('featured', String(params.featured));
+  return apiRequest(`/api/v1/public/products${qs.toString() ? `?${qs}` : ''}`);
+}
+
+// ---------- Админка: страницы (конструктор контента) ----------
+
+export type PageStatus = 'draft' | 'published' | 'archived';
+
+/** Секция в формате записи (то, что возвращает API) */
+export interface AdminPageSectionRead {
+  id: string;
+  type: string;
+  sort_order: number;
+  payload: Record<string, unknown>;
+  enabled: boolean;
+}
+
+export interface AdminPageRead {
+  id: string;
+  slug: string;
+  title: string;
+  template: string;
+  status: PageStatus;
+  version: number;
+  published_at: string | null;
+  sections: AdminPageSectionRead[];
+}
+
+/** Секция в формате записи клиента (Create/UpdatePageRequest.sections[]) */
+export interface SectionWrite {
+  enabled: boolean;
+  content: { type: string; payload: Record<string, unknown> };
+}
+
+export interface CreatePageRequest {
+  slug: string;
+  title: string;
+  template?: string;
+  sections?: SectionWrite[];
+}
+
+export interface UpdatePageRequest {
+  version: number; // оптимистичная блокировка: текущая версия на сервере
+  title?: string | null;
+  template?: string | null;
+  sections?: SectionWrite[] | null;
+}
+
+export async function apiAdminCreatePage(body: CreatePageRequest): Promise<AdminPageRead> {
+  const res = await apiRequest<{ data: AdminPageRead }>('/api/v1/admin/pages', {
+    method: 'POST',
+    auth: true,
+    body,
+  });
+  return res.data;
+}
+
+export async function apiAdminGetPage(contentId: string): Promise<AdminPageRead> {
+  const res = await apiRequest<{ data: AdminPageRead }>(`/api/v1/admin/pages/${contentId}`, { auth: true });
+  return res.data;
+}
+
+export async function apiAdminUpdatePage(contentId: string, body: UpdatePageRequest): Promise<AdminPageRead> {
+  const res = await apiRequest<{ data: AdminPageRead }>(`/api/v1/admin/pages/${contentId}`, {
+    method: 'PATCH',
+    auth: true,
+    body,
+  });
+  return res.data;
+}
+
+async function apiAdminPageAction(contentId: string, action: 'publish' | 'unpublish' | 'archive' | 'restore', version: number): Promise<AdminPageRead> {
+  const res = await apiRequest<{ data: AdminPageRead }>(`/api/v1/admin/pages/${contentId}/${action}`, {
+    method: 'POST',
+    auth: true,
+    body: { version },
+  });
+  return res.data;
+}
+
+export const apiAdminPublishPage = (id: string, version: number) => apiAdminPageAction(id, 'publish', version);
+export const apiAdminUnpublishPage = (id: string, version: number) => apiAdminPageAction(id, 'unpublish', version);
+export const apiAdminArchivePage = (id: string, version: number) => apiAdminPageAction(id, 'archive', version);
+export const apiAdminRestorePage = (id: string, version: number) => apiAdminPageAction(id, 'restore', version);
+
+/** Превью черновика (отрендеренные секции так же, как их увидит публичная страница) */
+export async function apiAdminPreviewPage(contentId: string): Promise<PublicPage & { status: PageStatus; version: number }> {
+  const res = await apiRequest<{ data: PublicPage & { status: PageStatus; version: number } }>(
+    `/api/v1/admin/pages/${contentId}/preview`,
+    { auth: true },
+  );
+  return res.data;
+}
