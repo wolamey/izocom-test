@@ -185,7 +185,7 @@ export default function AdminLayout() {
               <path d="M18 6L6 18M6 6l12 12" />
             </svg>
           </button>
-        </div>
+        </div> 
 
         <nav className="flex-1 overflow-y-auto px-3 py-5">
           <SidebarGroup title="Страницы" items={pagesItems} />
