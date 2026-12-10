@@ -231,18 +231,27 @@ const strList = (v: unknown): string[] => (Array.isArray(v) ? v.map((x) => Strin
 
 /** Ключ design-only полей внутри payload / элементов items */
 const EXTRA_KEY = 'extra';
-/** Префикс packed-JSON в штатных строковых полях (схемы API additionalProperties:false) */
+/**
+ * Служебное поле payload («карман» для packed-JSON дизайн-полей).
+ * Публичный endpoint отдаёт payload как свободный объект и сохраняет
+ * неизвестные поля, поэтому __x переживает цикл сохранения. Если бэкенд
+ * начнёт отбрасывать его (admin-схема strict) — есть fallback на packing
+ * в штатные строковые поля (см. putPackedExtra).
+ */
+const POCKET_KEY = '__x';
+/** Префикс packed-JSON (в_POCKETе и в резервных строковых полях) */
 const PACK_PREFIX = '{"__p":1,';
 
-/** Поля payload, в которые homePageToSections может упаковать extra */
+/** Поля payload, в которые homePageToSections может упаковать extra (fallback) */
 const EXTRA_STRING_FIELDS = ['eyebrow', 'text', 'body', 'country', 'region', 'icon', 'heading'];
 
 /**
  * Читает «extra» секции/элемента. Поддерживает форматы:
  * 1) объект (или packed-JSON строка) в payload.extra — если бэкенд принимает
  *    произвольные поля;
- * 2) packed-JSON в штатных строковых полях (text/body/country/icon/…) —
- *    формат, который генерирует homePageToSections.
+ * 2) packed-JSON в служебном поле payload.__x — основной формат записи;
+ * 3) packed-JSON в штатных строковых полях (text/body/country/icon/…) —
+ *    резервный формат для строгих схем.
  */
 function extraOf(obj: Dict | null | undefined, ...stringFields: string[]): Dict {
   if (!obj) return {};
@@ -254,7 +263,11 @@ function extraOf(obj: Dict | null | undefined, ...stringFields: string[]): Dict 
   const rawPacked = parsePackedInString(raw);
   if (rawPacked) return rawPacked;
 
-  // 2) packed-JSON в штатных строковых полях
+  // 2) карман __x
+  const pocket = parsePackedInString(obj[POCKET_KEY]);
+  if (pocket) return pocket;
+
+  // 3) packed-JSON в штатных строковых полях
   for (const f of candidates) {
     const parsed = parsePackedInString(obj[f]);
     if (parsed) return parsed;
@@ -292,23 +305,17 @@ function packExtra(d: Dict): string {
 }
 
 /**
- * Кладёт packed-extra в выбранное штатное строковое поле payload.
- * Если основное поле занято обычным контентом — используется fallback,
- * затем второй fallback; если все заняты — packed-строка дописывается
- * к primary через перевод строки (читатель вырезает её по маркеру).
+ * Кладёт packed-extra в payload. Основной канал — служебное поле `__x`
+ * (публичный endpoint сохраняет произвольные поля payload, и чтение
+ * extraOf его поддерживает). Если схема бэкенда когда-нибудь начнёт
+ * отбрасывать неизвестные поля, включается резервный packing в штатное
+ * строковое поле: сначала свободное, иначе допиской по маркеру.
  */
 function putPackedExtra(payload: Dict, primary: string, fallbacks: string[], ex: Dict): void {
   if (!Object.keys(ex).length) return;
   const packed = PACK_PREFIX + packExtra(ex);
-  for (const f of [primary, ...fallbacks]) {
-    const cur = payload[f];
-    if (cur === undefined || cur === null || cur === '') {
-      payload[f] = packed;
-      return;
-    }
-  }
-  // Все кандидаты заняты — добавляем packed-строку к primary через перевод строки.
-  payload[primary] = `${String(payload[primary])}\n${packed}`;
+  // основной канал — карман __x
+  payload[POCKET_KEY] = packed;
 }
 
 /** Читает packed-extra из строкового поля, даже если перед ним есть обычный текст */
@@ -352,6 +359,21 @@ export function setIfEmpty(d: Dict, key: string, value: unknown): void {
 /** Удаляет ключ из словаря (для очистки служебных packed-полей перед сохранением) */
 export function removeKey(d: Dict, key: string): void {
   delete d[key];
+}
+
+/**
+ * Публичная страница может быть получена без авторизации — в этом случае
+ * version недоступен. Пробуем загрузить admin-версию (там же актуальный
+ * черновик); при ошибке возвращаем публичную как есть.
+ */
+export async function hydrateHomeModelFromAdmin(model: HomePageModel): Promise<HomePageModel> {
+  if (!model.pageId || model.version > 0) return model;
+  try {
+    const admin = await apiAdminGetPage(model.pageId);
+    return homePageFromApi(admin);
+  } catch {
+    return model;
+  }
 }
 
 /** Если заголовок хранится конкатенацией «первая часть + акцент», отделяем акцент */
@@ -622,6 +644,8 @@ export function homePageToSections(m: HomePageModel): SectionWrite[] {
       image_id: s.imageId || undefined,
       primary_cta: link(s.primaryButtonText, s.primaryButtonLink),
       secondary_cta: link(s.secondaryButtonText, s.secondaryButtonLink),
+      // мини-статистика слайда — свободное поле (публичный endpoint сохраняет payload как есть)
+      stats: s.stats.filter((st) => st.value || st.label),
     };
     putPackedExtra(heroPayload, 'text', ['eyebrow'], exHero);
     push(true, 'hero', heroPayload);

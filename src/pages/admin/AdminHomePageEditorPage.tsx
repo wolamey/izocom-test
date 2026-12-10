@@ -1,83 +1,28 @@
 // Редактор главной страницы сайта.
 // Структура повторяет блоки HomePage.tsx: Hero-слайдер, Каталог, Области применения,
 // Преимущества, Статистика, О компании, Производство, АПТС, Представительства, Заявка.
-// Все поля пустые — наполнение будет приходить из API.
-import { useState } from 'react';
+// Данные загружаются и сохраняются через Изоком Пласт API (конструктор страниц):
+//   GET  /api/v1/public/pages/home + GET /api/v1/admin/pages/{id} — загрузка
+//   POST/PATCH /api/v1/admin/pages                                — сохранение черновика
+//   POST /api/v1/admin/pages/{id}/publish                         — публикация
+import { useCallback, useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { AdminSectionCard, TextField, TextareaField, ImageField, RepeatableList } from '../../components/admin/fields';
+import { emptyHomePage } from '../../lib/homePage';
+import type { HomePageModel } from '../../lib/homePage';
+import { loadHomeModel, saveHomeModel } from '../../lib/homePageService';
+import { ApiError } from '../../lib/api';
 
-interface SlideForm {
-  badge: string;
-  title: string;
-  subtitle: string;
-  description: string;
-  image: string;
-  primaryButtonText: string;
-  primaryButtonLink: string;
-  secondaryButtonText: string;
-  secondaryButtonLink: string;
-  stats: { value: string; label: string }[];
+type SaveState = 'idle' | 'saving' | 'saved' | 'error';
+
+function describeError(e: unknown): string {
+  if (e instanceof ApiError) {
+    if (e.status === 401) return 'Сессия истекла — войдите в админку заново.';
+    if (e.status === 403) return 'Недостаточно прав для редактирования страниц.';
+    return e.message;
+  }
+  return e instanceof Error ? e.message : 'Неизвестная ошибка запроса к серверу';
 }
-
-const emptySlide = (): SlideForm => ({
-  badge: '',
-  title: '',
-  subtitle: '',
-  description: '',
-  image: '',
-  primaryButtonText: '',
-  primaryButtonLink: '',
-  secondaryButtonText: '',
-  secondaryButtonLink: '',
-  stats: [{ value: '', label: '' }, { value: '', label: '' }, { value: '', label: '' }],
-});
-
-interface AreaForm {
-  title: string;
-  desc: string;
-  info: string;
-  icon: string;
-}
-
-const emptyArea = (): AreaForm => ({ title: '', desc: '', info: '', icon: '' });
-
-interface AccordionForm {
-  title: string;
-  desc: string;
-  stat: string;
-  statLabel: string;
-  icon: string;
-}
-
-const emptyAccordion = (): AccordionForm => ({ title: '', desc: '', stat: '', statLabel: '', icon: '' });
-
-interface StatForm {
-  value: string;
-  unit: string;
-  label: string;
-}
-
-const emptyStat = (): StatForm => ({ value: '', unit: '', label: '' });
-
-interface CheckItemForm {
-  text: string;
-}
-
-const emptyCheckItem = (): CheckItemForm => ({ text: '' });
-
-interface CtaBenefitForm {
-  title: string;
-  desc: string;
-}
-
-const emptyCtaBenefit = (): CtaBenefitForm => ({ title: '', desc: '' });
-
-interface CtaMiniStatForm {
-  value: string;
-  label: string;
-}
-
-const emptyCtaMiniStat = (): CtaMiniStatForm => ({ value: '', label: '' });
 
 function SubBlock({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -88,116 +33,137 @@ function SubBlock({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
+const inputCls =
+  'bg-gray-950 border border-white/10 rounded-lg px-3 py-1.5 text-xs text-white placeholder-gray-600 focus:outline-none focus:border-brand-500/50';
+
 export default function AdminHomePageEditor() {
+  const [model, setModel] = useState<HomePageModel>(emptyHomePage());
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const [saveState, setSaveState] = useState<SaveState>('idle');
+  const [saveError, setSaveError] = useState('');
+  const [dirty, setDirty] = useState(false);
+
+  // ===== Загрузка данных с сервера =====
+  const reload = useCallback(async () => {
+    setLoading(true);
+    setLoadError('');
+    try {
+      const m = await loadHomeModel();
+      setModel(m);
+      setDirty(false);
+      setSaveState('idle');
+    } catch (e) {
+      setLoadError(describeError(e));
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void reload();
+  }, [reload]);
+
+  // Универсальные мутации модели
+  const patch = useCallback(<K extends keyof HomePageModel>(key: K, value: HomePageModel[K]) => {
+    setModel((prev) => ({ ...prev, [key]: value }));
+    setDirty(true);
+    setSaveState('idle');
+  }, []);
+
+  const patchNested = useCallback(
+    <K extends keyof HomePageModel>(key: K, updater: (v: HomePageModel[K]) => HomePageModel[K]) => {
+      setModel((prev) => ({ ...prev, [key]: updater(prev[key]) }));
+      setDirty(true);
+      setSaveState('idle');
+    },
+    [],
+  );
+
   // ===== Блок 1. Hero-слайдер =====
-  const [slides, setSlides] = useState<SlideForm[]>([emptySlide()]);
-  const updateSlide = (i: number, patch: Partial<SlideForm>) =>
-    setSlides((prev) => prev.map((s, idx) => (idx === i ? { ...s, ...patch } : s)));
-  const updateSlideStat = (i: number, j: number, patch: Partial<{ value: string; label: string }>) =>
-    setSlides((prev) =>
-      prev.map((s, idx) =>
-        idx === i
-          ? { ...s, stats: s.stats.map((st, sj) => (sj === j ? { ...st, ...patch } : st)) }
-          : s
-      )
+  const updateSlide = (i: number, p: Partial<HomePageModel['slides'][number]>) =>
+    patchNested('slides', (arr) => arr.map((s, idx) => (idx === i ? { ...s, ...p } : s)));
+  const updateSlideStat = (i: number, j: number, p: Partial<{ value: string; label: string }>) =>
+    patchNested('slides', (arr) =>
+      arr.map((s, idx) => (idx === i ? { ...s, stats: s.stats.map((st, sj) => (sj === j ? { ...st, ...p } : st)) } : s)),
     );
 
-  // ===== Блок 2. Каталог на главной =====
-  const [catalogBadge, setCatalogBadge] = useState('');
-  const [catalogTitle, setCatalogTitle] = useState('');
-  const [catalogSubtitle, setCatalogSubtitle] = useState('');
-  const [catalogButtonText, setCatalogButtonText] = useState('');
-  const [catalogButtonLink, setCatalogButtonLink] = useState('');
-
   // ===== Блок 3. Области применения =====
-  const [areasTitle, setAreasTitle] = useState('');
-  const [areasSubtitle, setAreasSubtitle] = useState('');
-  const [areasCaption, setAreasCaption] = useState('');
-  const [areas, setAreas] = useState<AreaForm[]>([emptyArea()]);
-  const updateArea = (i: number, patch: Partial<AreaForm>) =>
-    setAreas((prev) => prev.map((a, idx) => (idx === i ? { ...a, ...patch } : a)));
+  const updateArea = (i: number, p: Partial<HomePageModel['areas'][number]>) =>
+    patchNested('areas', (arr) => arr.map((a, idx) => (idx === i ? { ...a, ...p } : a)));
 
-  // ===== Блок 4. Преимущества (аккордеон) =====
-  const [advBadge, setAdvBadge] = useState('');
-  const [advTitle, setAdvTitle] = useState('');
-  const [advSubtitle, setAdvSubtitle] = useState('');
-  const [advItems, setAdvItems] = useState<AccordionForm[]>([emptyAccordion()]);
-  const updateAdv = (i: number, patch: Partial<AccordionForm>) =>
-    setAdvItems((prev) => prev.map((a, idx) => (idx === i ? { ...a, ...patch } : a)));
+  // ===== Блок 4. Преимущества =====
+  const updateAdv = (i: number, p: Partial<HomePageModel['advantages']['items'][number]>) =>
+    patch('advantages', { ...model.advantages, items: model.advantages.items.map((a, idx) => (idx === i ? { ...a, ...p } : a)) });
 
   // ===== Блок 5. Статистика =====
-  const [statsTitleFirst, setStatsTitleFirst] = useState('');
-  const [statsTitleAccent, setStatsTitleAccent] = useState('');
-  const [statsSubtitle, setStatsSubtitle] = useState('');
-  const [stats, setStats] = useState<StatForm[]>([emptyStat()]);
-  const updateStat = (i: number, patch: Partial<StatForm>) =>
-    setStats((prev) => prev.map((s, idx) => (idx === i ? { ...s, ...patch } : s)));
-  const [statsCtaText, setStatsCtaText] = useState('');
-  const [statsCtaButtonText, setStatsCtaButtonText] = useState('');
-  const [statsCtaButtonLink, setStatsCtaButtonLink] = useState('');
-
-  // ===== Блок 6. О компании =====
-  const [aboutBadge, setAboutBadge] = useState('');
-  const [aboutTitle, setAboutTitle] = useState('');
-  const [aboutText1, setAboutText1] = useState('');
-  const [aboutText2, setAboutText2] = useState('');
-  const [aboutPrimaryButtonText, setAboutPrimaryButtonText] = useState('');
-  const [aboutPrimaryButtonLink, setAboutPrimaryButtonLink] = useState('');
-  const [aboutSecondaryButtonText, setAboutSecondaryButtonText] = useState('');
-  const [aboutSecondaryButtonLink, setAboutSecondaryButtonLink] = useState('');
-  const [videoUrl, setVideoUrl] = useState('');
-  const [videoTitle, setVideoTitle] = useState('');
+  const updateStat = (i: number, p: Partial<HomePageModel['stats']['items'][number]>) =>
+    patch('stats', { ...model.stats, items: model.stats.items.map((s, idx) => (idx === i ? { ...s, ...p } : s)) });
 
   // ===== Блок 7. Производство =====
-  const [productionTitle, setProductionTitle] = useState('');
-  const [productionText, setProductionText] = useState('');
-  const [productionList, setProductionList] = useState<CheckItemForm[]>([emptyCheckItem()]);
   const updateProductionItem = (i: number, text: string) =>
-    setProductionList((prev) => prev.map((it, idx) => (idx === i ? { text } : it)));
-  const [productionLinkText, setProductionLinkText] = useState('');
-  const [productionLinkUrl, setProductionLinkUrl] = useState('');
-  const [productionTiles, setProductionTiles] = useState<StatForm[]>([
-    { value: '', unit: '', label: '' },
-    { value: '', unit: '', label: '' },
-    { value: '', unit: '', label: '' },
-    { value: '', unit: '', label: '' },
-  ]);
-  const updateProductionTile = (i: number, patch: Partial<StatForm>) =>
-    setProductionTiles((prev) => prev.map((t, idx) => (idx === i ? { ...t, ...patch } : t)));
+    patch('production', { ...model.production, list: model.production.list.map((t, idx) => (idx === i ? text : t)) });
+  const updateProductionTile = (i: number, p: Partial<HomePageModel['production']['tiles'][number]>) =>
+    patch('production', { ...model.production, tiles: model.production.tiles.map((t, idx) => (idx === i ? { ...t, ...p } : t)) });
 
-  // ===== Блок 8. АПТС =====
-  const [aptsBadge, setAptsBadge] = useState('');
-  const [aptsTitle, setAptsTitle] = useState('');
-  const [aptsText, setAptsText] = useState('');
-  const [aptsLinkText, setAptsLinkText] = useState('');
-  const [aptsLinkUrl, setAptsLinkUrl] = useState('');
-  const [aptsLogo, setAptsLogo] = useState('');
-  const [aptsLogoCaption, setAptsLogoCaption] = useState('');
+  // ===== Блок 10. Заявка =====
+  const updateCtaBenefit = (i: number, p: Partial<HomePageModel['cta']['benefits'][number]>) =>
+    patch('cta', { ...model.cta, benefits: model.cta.benefits.map((b, idx) => (idx === i ? { ...b, ...p } : b)) });
+  const updateCtaMiniStat = (i: number, p: Partial<HomePageModel['cta']['miniStats'][number]>) =>
+    patch('cta', { ...model.cta, miniStats: model.cta.miniStats.map((s, idx) => (idx === i ? { ...s, ...p } : s)) });
 
-  // ===== Блок 9. Представительства =====
-  const [dealersBadge, setDealersBadge] = useState('');
-  const [dealersTitle, setDealersTitle] = useState('');
-  const [dealersSubtitle, setDealersSubtitle] = useState('');
-
-  // ===== Блок 10. Заявка (CTA с формой) =====
-  const [ctaBadge, setCtaBadge] = useState('');
-  const [ctaTitleFirst, setCtaTitleFirst] = useState('');
-  const [ctaTitleAccent, setCtaTitleAccent] = useState('');
-  const [ctaText, setCtaText] = useState('');
-  const [ctaBenefits, setCtaBenefits] = useState<CtaBenefitForm[]>([emptyCtaBenefit()]);
-  const updateCtaBenefit = (i: number, patch: Partial<CtaBenefitForm>) =>
-    setCtaBenefits((prev) => prev.map((b, idx) => (idx === i ? { ...b, ...patch } : b)));
-  const [ctaMiniStats, setCtaMiniStats] = useState<CtaMiniStatForm[]>([emptyCtaMiniStat()]);
-  const updateCtaMiniStat = (i: number, patch: Partial<CtaMiniStatForm>) =>
-    setCtaMiniStats((prev) => prev.map((s, idx) => (idx === i ? { ...s, ...patch } : s)));
-  const [formTitle, setFormTitle] = useState('');
-
-  const handleSave = () => {
-    // TODO: отправить данные всех блоков на сервер, когда backend будет готов.
-    alert('Сохранение будет доступно после подключения API.');
+  // ===== Сохранение =====
+  const doSave = async (publish: boolean) => {
+    setSaveState('saving');
+    setSaveError('');
+    try {
+      const saved = await saveHomeModel(model, { publish });
+      setModel(saved);
+      setDirty(false);
+      setSaveState('saved');
+    } catch (e) {
+      setSaveError(describeError(e));
+      setSaveState('error');
+    }
   };
 
-  return ( 
+  const statusBadge = (() => {
+    switch (model.status) {
+      case 'published':
+        return { text: 'Опубликована', cls: 'bg-green-500/10 border-green-500/30 text-green-400' };
+      case 'draft':
+        return { text: 'Черновик', cls: 'bg-yellow-500/10 border-yellow-500/30 text-yellow-400' };
+      case 'archived':
+        return { text: 'В архиве', cls: 'bg-gray-500/10 border-gray-500/30 text-gray-400' };
+      default:
+        return { text: 'Ещё не создана на сервере', cls: 'bg-gray-500/10 border-gray-500/30 text-gray-400' };
+    }
+  })();
+
+  if (loading) {
+    return (
+      <div className="py-20 flex flex-col items-center gap-3 text-gray-400">
+        <div className="w-8 h-8 border-2 border-brand-500/30 border-t-brand-500 rounded-full animate-spin" />
+        <p className="text-sm">Загрузка главной страницы с сервера…</p>
+      </div>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <div className="py-20 flex flex-col items-center gap-4 max-w-md mx-auto text-center">
+        <p className="text-red-400 text-sm">{loadError}</p>
+        <button
+          onClick={() => void reload()}
+          className="bg-brand-600 hover:bg-brand-700 text-white text-sm font-medium rounded-lg px-5 py-2.5 transition-colors"
+        >
+          Повторить загрузку
+        </button>
+      </div>
+    );
+  }
+
+  return (
     <div className="pb-10">
       {/* Шапка редактора */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-6">
@@ -205,15 +171,42 @@ export default function AdminHomePageEditor() {
           <p className="text-xs uppercase tracking-wider text-brand-400 font-semibold mb-1">Страницы</p>
           <h1 className="text-2xl font-bold text-white">Редактор главной страницы</h1>
           <p className="text-sm text-gray-500 mt-1">
-            Блоки соответствуют структуре главной страницы сайта. Изменения вступят в силу после сохранения.
+            Блоки соответствуют структуре главной страницы сайта.{' '}
+            {model.pageId && (
+              <>
+                Версия на сервере: <span className="text-gray-300">v{model.version}</span>
+              </>
+            )}
           </p>
+          <div className="flex items-center gap-2 mt-2 flex-wrap">
+            <span className={`px-2 py-0.5 border rounded-full text-[11px] font-medium ${statusBadge.cls}`}>{statusBadge.text}</span>
+            {dirty && <span className="text-[11px] text-yellow-400">● есть несохранённые изменения</span>}
+          </div>
         </div>
-        <button
-          onClick={handleSave}
-          className="shrink-0 bg-brand-600 hover:bg-brand-700 active:bg-brand-800 text-white text-sm font-medium rounded-lg px-5 py-2.5 transition-colors shadow-lg shadow-brand-600/20"
-        >
-          Сохранить изменения
-        </button>
+        <div className="shrink-0 flex flex-col items-end gap-2">
+          <div className="flex gap-2">
+            <button
+              onClick={() => void doSave(false)}
+              disabled={saveState === 'saving'}
+              className="bg-brand-600 hover:bg-brand-700 active:bg-brand-800 disabled:opacity-60 text-white text-sm font-medium rounded-lg px-5 py-2.5 transition-colors shadow-lg shadow-brand-600/20"
+            >
+              {saveState === 'saving' ? 'Сохранение…' : 'Сохранить черновик'}
+            </button>
+            <button
+              onClick={() => void doSave(true)}
+              disabled={saveState === 'saving'}
+              className="bg-green-600 hover:bg-green-700 active:bg-green-800 disabled:opacity-60 text-white text-sm font-medium rounded-lg px-5 py-2.5 transition-colors shadow-lg shadow-green-600/20"
+            >
+              Сохранить и опубликовать
+            </button>
+          </div>
+          {saveState === 'saved' && !dirty && (
+            <p className="text-xs text-green-400">
+              ✓ Сохранено на сервере{model.status === 'published' ? ' и опубликовано' : ''}
+            </p>
+          )}
+          {saveState === 'error' && <p className="text-xs text-red-400 max-w-xs text-right">{saveError}</p>}
+        </div>
       </div>
 
       <div className="space-y-6">
@@ -223,35 +216,34 @@ export default function AdminHomePageEditor() {
           subtitle="Верхний баннер с автоматической сменой слайдов"
           badge="Слайдер"
         >
-          <RepeatableList addLabel="Добавить слайд" onAdd={() => setSlides([...slides, emptySlide()])}>
-            {slides.map((slide, i) => (
+          <RepeatableList addLabel="Добавить слайд" onAdd={() => patchNested('slides', (arr) => [...arr, emptyHomePage().slides[0]])}>
+            {model.slides.map((slide, i) => (
               <SubBlock key={i} title={`Слайд ${i + 1}`}>
                 <TextField label="Плашка (бейдж)" value={slide.badge} onChange={(v) => updateSlide(i, { badge: v })} />
                 <TextField label="Заголовок" value={slide.title} onChange={(v) => updateSlide(i, { title: v })} />
                 <TextField label="Подзаголовок" value={slide.subtitle} onChange={(v) => updateSlide(i, { subtitle: v })} />
                 <TextareaField label="Описание" value={slide.description} onChange={(v) => updateSlide(i, { description: v })} rows={3} />
-                <ImageField label="Изображение слайда" value={slide.image} onChange={(v) => updateSlide(i, { image: v })} />
+                <ImageField
+                  label="Изображение слайда"
+                  value={slide.imageId}
+                  previewUrl={slide.imageUrl}
+                  onUpload={(mediaId, url) => updateSlide(i, { imageId: mediaId, imageUrl: url })}
+                />
                 <div className="grid sm:grid-cols-2 gap-3">
                   <TextField label="Текст основной кнопки" value={slide.primaryButtonText} onChange={(v) => updateSlide(i, { primaryButtonText: v })} />
                   <TextField label="Ссылка основной кнопки" value={slide.primaryButtonLink} onChange={(v) => updateSlide(i, { primaryButtonLink: v })} />
                   <TextField label="Текст вторичной кнопки" value={slide.secondaryButtonText} onChange={(v) => updateSlide(i, { secondaryButtonText: v })} />
                   <TextField label="Ссылка вторичной кнопки" value={slide.secondaryButtonLink} onChange={(v) => updateSlide(i, { secondaryButtonLink: v })} />
                 </div>
-                <RepeatableList title="Мини-статистика слайда (3 значения)" addLabel="Добавить значение" onAdd={() => updateSlide(i, { stats: [...slide.stats, { value: '', label: '' }] })}>
+                <RepeatableList
+                  title="Мини-статистика слайда (3 значения)"
+                  addLabel="Добавить значение"
+                  onAdd={() => updateSlide(i, { stats: [...slide.stats, { value: '', label: '' }] })}
+                >
                   {slide.stats.map((stat, j) => (
                     <div key={j} className="grid grid-cols-[1fr_2fr_auto] gap-2 items-center">
-                      <input
-                        value={stat.value}
-                        onChange={(e) => updateSlideStat(i, j, { value: e.target.value })}
-                        placeholder="Значение"
-                        className="bg-gray-950 border border-white/10 rounded-lg px-3 py-1.5 text-xs text-white placeholder-gray-600 focus:outline-none focus:border-brand-500/50"
-                      />
-                      <input
-                        value={stat.label}
-                        onChange={(e) => updateSlideStat(i, j, { label: e.target.value })}
-                        placeholder="Подпись"
-                        className="bg-gray-950 border border-white/10 rounded-lg px-3 py-1.5 text-xs text-white placeholder-gray-600 focus:outline-none focus:border-brand-500/50"
-                      />
+                      <input value={stat.value} onChange={(e) => updateSlideStat(i, j, { value: e.target.value })} placeholder="Значение" className={inputCls} />
+                      <input value={stat.label} onChange={(e) => updateSlideStat(i, j, { label: e.target.value })} placeholder="Подпись" className={inputCls} />
                       <button
                         type="button"
                         onClick={() => updateSlide(i, { stats: slide.stats.filter((_, sj) => sj !== j) })}
@@ -271,14 +263,14 @@ export default function AdminHomePageEditor() {
         {/* ==================== 2. КАТАЛОГ ==================== */}
         <AdminSectionCard
           title="2. Каталог на главной («Что производим»)"
-          subtitle="Карточки категорий берутся из раздела «Каталог» — здесь редактируются только заголовки блока"
+          subtitle="Карточки категорий берутся из каталога API — здесь редактируются только заголовки блока"
         >
-          <TextField label="Плашка (бейдж)" value={catalogBadge} onChange={setCatalogBadge} />
-          <TextField label="Заголовок" value={catalogTitle} onChange={setCatalogTitle} />
-          <TextareaField label="Подзаголовок" value={catalogSubtitle} onChange={setCatalogSubtitle} rows={2} />
+          <TextField label="Плашка (бейдж)" value={model.catalog.badge} onChange={(v) => patch('catalog', { ...model.catalog, badge: v })} />
+          <TextField label="Заголовок" value={model.catalog.title} onChange={(v) => patch('catalog', { ...model.catalog, title: v })} />
+          <TextareaField label="Подзаголовок" value={model.catalog.subtitle} onChange={(v) => patch('catalog', { ...model.catalog, subtitle: v })} rows={2} />
           <div className="grid sm:grid-cols-2 gap-3">
-            <TextField label="Текст кнопки «Весь каталог»" value={catalogButtonText} onChange={setCatalogButtonText} />
-            <TextField label="Ссылка кнопки" value={catalogButtonLink} onChange={setCatalogButtonLink} />
+            <TextField label="Текст кнопки «Весь каталог»" value={model.catalog.buttonText} onChange={(v) => patch('catalog', { ...model.catalog, buttonText: v })} />
+            <TextField label="Ссылка кнопки" value={model.catalog.buttonLink} onChange={(v) => patch('catalog', { ...model.catalog, buttonLink: v })} />
           </div>
         </AdminSectionCard>
 
@@ -288,11 +280,11 @@ export default function AdminHomePageEditor() {
           subtitle="Интерактивный список отраслей с визуальной схемой справа"
           badge="Список"
         >
-          <TextField label="Заголовок блока" value={areasTitle} onChange={setAreasTitle} />
-          <TextareaField label="Подзаголовок" value={areasSubtitle} onChange={setAreasSubtitle} rows={2} />
-          <TextField label="Подпись под схемой" value={areasCaption} onChange={setAreasCaption} />
-          <RepeatableList title="Отрасли" addLabel="Добавить отрасль" onAdd={() => setAreas([...areas, emptyArea()])}>
-            {areas.map((area, i) => (
+          <TextField label="Заголовок блока" value={model.areasTitle} onChange={(v) => patch('areasTitle', v)} />
+          <TextareaField label="Подзаголовок" value={model.areasSubtitle} onChange={(v) => patch('areasSubtitle', v)} rows={2} />
+          <TextField label="Подпись под схемой" value={model.areasCaption} onChange={(v) => patch('areasCaption', v)} />
+          <RepeatableList title="Отрасли" addLabel="Добавить отрасль" onAdd={() => patchNested('areas', (arr) => [...arr, { title: '', desc: '', info: '', icon: '' }])}>
+            {model.areas.map((area, i) => (
               <SubBlock key={i} title={`Отрасль ${i + 1}`}>
                 <div className="grid sm:grid-cols-2 gap-3">
                   <TextField label="Название" value={area.title} onChange={(v) => updateArea(i, { title: v })} />
@@ -300,6 +292,13 @@ export default function AdminHomePageEditor() {
                 </div>
                 <TextareaField label="Краткое описание" value={area.desc} onChange={(v) => updateArea(i, { desc: v })} rows={2} />
                 <TextareaField label="Всплывающая информация (при наведении)" value={area.info} onChange={(v) => updateArea(i, { info: v })} rows={2} />
+                <button
+                  type="button"
+                  onClick={() => patchNested('areas', (arr) => arr.filter((_, ai) => ai !== i))}
+                  className="text-xs text-gray-500 hover:text-red-400 transition-colors"
+                >
+                  Удалить отрасль
+                </button>
               </SubBlock>
             ))}
           </RepeatableList>
@@ -311,11 +310,15 @@ export default function AdminHomePageEditor() {
           subtitle="Аккордеон с раскрывающимися пунктами"
           badge="Аккордеон"
         >
-          <TextField label="Плашка (бейдж)" value={advBadge} onChange={setAdvBadge} />
-          <TextField label="Заголовок" value={advTitle} onChange={setAdvTitle} />
-          <TextareaField label="Подзаголовок" value={advSubtitle} onChange={setAdvSubtitle} rows={2} />
-          <RepeatableList title="Пункты преимуществ" addLabel="Добавить пункт" onAdd={() => setAdvItems([...advItems, emptyAccordion()])}>
-            {advItems.map((item, i) => (
+          <TextField label="Плашка (бейдж)" value={model.advantages.badge} onChange={(v) => patch('advantages', { ...model.advantages, badge: v })} />
+          <TextField label="Заголовок" value={model.advantages.title} onChange={(v) => patch('advantages', { ...model.advantages, title: v })} />
+          <TextareaField label="Подзаголовок" value={model.advantages.subtitle} onChange={(v) => patch('advantages', { ...model.advantages, subtitle: v })} rows={2} />
+          <RepeatableList
+            title="Пункты преимуществ"
+            addLabel="Добавить пункт"
+            onAdd={() => patch('advantages', { ...model.advantages, items: [...model.advantages.items, { title: '', desc: '', stat: '', statLabel: '', icon: '' }] })}
+          >
+            {model.advantages.items.map((item, i) => (
               <SubBlock key={i} title={`Пункт ${i + 1}`}>
                 <div className="grid sm:grid-cols-2 gap-3">
                   <TextField label="Заголовок" value={item.title} onChange={(v) => updateAdv(i, { title: v })} />
@@ -338,34 +341,19 @@ export default function AdminHomePageEditor() {
           badge="Цифры"
         >
           <div className="grid sm:grid-cols-2 gap-3">
-            <TextField label="Заголовок (первая часть)" value={statsTitleFirst} onChange={setStatsTitleFirst} />
-            <TextField label="Заголовок (акцентная часть)" value={statsTitleAccent} onChange={setStatsTitleAccent} />
+            <TextField label="Заголовок (первая часть)" value={model.stats.titleFirst} onChange={(v) => patch('stats', { ...model.stats, titleFirst: v })} />
+            <TextField label="Заголовок (акцентная часть)" value={model.stats.titleAccent} onChange={(v) => patch('stats', { ...model.stats, titleAccent: v })} />
           </div>
-          <TextareaField label="Подзаголовок" value={statsSubtitle} onChange={setStatsSubtitle} rows={2} />
-          <RepeatableList title="Показатели" addLabel="Добавить показатель" onAdd={() => setStats([...stats, emptyStat()])}>
-            {stats.map((stat, i) => (
+          <TextareaField label="Подзаголовок" value={model.stats.subtitle} onChange={(v) => patch('stats', { ...model.stats, subtitle: v })} rows={2} />
+          <RepeatableList title="Показатели" addLabel="Добавить показатель" onAdd={() => patch('stats', { ...model.stats, items: [...model.stats.items, { value: '', unit: '', label: '' }] })}>
+            {model.stats.items.map((stat, i) => (
               <div key={i} className="grid grid-cols-1 sm:grid-cols-[1fr_1fr_2fr_auto] gap-2 items-center">
-                <input
-                  value={stat.value}
-                  onChange={(e) => updateStat(i, { value: e.target.value })}
-                  placeholder="Значение"
-                  className="bg-gray-950 border border-white/10 rounded-lg px-3 py-1.5 text-xs text-white placeholder-gray-600 focus:outline-none focus:border-brand-500/50"
-                />
-                <input
-                  value={stat.unit}
-                  onChange={(e) => updateStat(i, { unit: e.target.value })}
-                  placeholder="Единица (п.м., %)"
-                  className="bg-gray-950 border border-white/10 rounded-lg px-3 py-1.5 text-xs text-white placeholder-gray-600 focus:outline-none focus:border-brand-500/50"
-                />
-                <input
-                  value={stat.label}
-                  onChange={(e) => updateStat(i, { label: e.target.value })}
-                  placeholder="Подпись"
-                  className="bg-gray-950 border border-white/10 rounded-lg px-3 py-1.5 text-xs text-white placeholder-gray-600 focus:outline-none focus:border-brand-500/50"
-                />
+                <input value={stat.value} onChange={(e) => updateStat(i, { value: e.target.value })} placeholder="Значение" className={inputCls} />
+                <input value={stat.unit} onChange={(e) => updateStat(i, { unit: e.target.value })} placeholder="Единица (п.м., %)" className={inputCls} />
+                <input value={stat.label} onChange={(e) => updateStat(i, { label: e.target.value })} placeholder="Подпись" className={inputCls} />
                 <button
                   type="button"
-                  onClick={() => setStats(stats.filter((_, si) => si !== i))}
+                  onClick={() => patch('stats', { ...model.stats, items: model.stats.items.filter((_, si) => si !== i) })}
                   className="text-gray-500 hover:text-brand-400 text-sm px-1 justify-self-start"
                   aria-label="Удалить"
                 >
@@ -375,50 +363,43 @@ export default function AdminHomePageEditor() {
             ))}
           </RepeatableList>
           <div className="grid sm:grid-cols-3 gap-3">
-            <TextField label="Текст CTA-плашки" value={statsCtaText} onChange={setStatsCtaText} />
-            <TextField label="Текст кнопки" value={statsCtaButtonText} onChange={setStatsCtaButtonText} />
-            <TextField label="Ссылка кнопки" value={statsCtaButtonLink} onChange={setStatsCtaButtonLink} />
+            <TextField label="Текст CTA-плашки" value={model.stats.ctaText} onChange={(v) => patch('stats', { ...model.stats, ctaText: v })} />
+            <TextField label="Текст кнопки" value={model.stats.ctaButtonText} onChange={(v) => patch('stats', { ...model.stats, ctaButtonText: v })} />
+            <TextField label="Ссылка кнопки" value={model.stats.ctaButtonLink} onChange={(v) => patch('stats', { ...model.stats, ctaButtonLink: v })} />
           </div>
         </AdminSectionCard>
 
         {/* ==================== 6. О КОМПАНИИ ==================== */}
-        <AdminSectionCard
-          title="6. О компании"
-          subtitle="Текстовый блок слева, видео YouTube справа"
-        >
-          <TextField label="Плашка (бейдж)" value={aboutBadge} onChange={setAboutBadge} />
-          <TextField label="Заголовок" value={aboutTitle} onChange={setAboutTitle} />
-          <TextareaField label="Абзац 1" value={aboutText1} onChange={setAboutText1} rows={4} />
-          <TextareaField label="Абзац 2" value={aboutText2} onChange={setAboutText2} rows={4} />
+        <AdminSectionCard title="6. О компании" subtitle="Текстовый блок слева, видео YouTube справа">
+          <TextField label="Плашка (бейдж)" value={model.about.badge} onChange={(v) => patch('about', { ...model.about, badge: v })} />
+          <TextField label="Заголовок" value={model.about.title} onChange={(v) => patch('about', { ...model.about, title: v })} />
+          <TextareaField label="Абзац 1" value={model.about.text1} onChange={(v) => patch('about', { ...model.about, text1: v })} rows={4} />
+          <TextareaField label="Абзац 2" value={model.about.text2} onChange={(v) => patch('about', { ...model.about, text2: v })} rows={4} />
           <div className="grid sm:grid-cols-2 gap-3">
-            <TextField label="Текст основной кнопки" value={aboutPrimaryButtonText} onChange={setAboutPrimaryButtonText} />
-            <TextField label="Ссылка основной кнопки" value={aboutPrimaryButtonLink} onChange={setAboutPrimaryButtonLink} />
-            <TextField label="Текст вторичной кнопки" value={aboutSecondaryButtonText} onChange={setAboutSecondaryButtonText} />
-            <TextField label="Ссылка вторичной кнопки" value={aboutSecondaryButtonLink} onChange={setAboutSecondaryButtonLink} />
+            <TextField label="Текст основной кнопки" value={model.about.primaryButtonText} onChange={(v) => patch('about', { ...model.about, primaryButtonText: v })} />
+            <TextField label="Ссылка основной кнопки" value={model.about.primaryButtonLink} onChange={(v) => patch('about', { ...model.about, primaryButtonLink: v })} />
+            <TextField label="Текст вторичной кнопки" value={model.about.secondaryButtonText} onChange={(v) => patch('about', { ...model.about, secondaryButtonText: v })} />
+            <TextField label="Ссылка вторичной кнопки" value={model.about.secondaryButtonLink} onChange={(v) => patch('about', { ...model.about, secondaryButtonLink: v })} />
           </div>
-          <TextField label="URL видео (YouTube embed)" value={videoUrl} onChange={setVideoUrl} hint="https://www.youtube.com/embed/..." />
-          <TextField label="Название видео (alt/title)" value={videoTitle} onChange={setVideoTitle} />
+          <TextField label="URL видео (YouTube embed)" value={model.about.videoUrl} onChange={(v) => patch('about', { ...model.about, videoUrl: v })} hint="https://www.youtube.com/embed/..." />
+          <TextField label="Название видео (alt/title)" value={model.about.videoTitle} onChange={(v) => patch('about', { ...model.about, videoTitle: v })} />
         </AdminSectionCard>
 
         {/* ==================== 7. ПРОИЗВОДСТВО ==================== */}
-        <AdminSectionCard
-          title="7. Собственное производство"
-          subtitle="Текст со списком пунктов и плитка показателей справа"
-        >
-          <TextField label="Заголовок" value={productionTitle} onChange={setProductionTitle} />
-          <TextareaField label="Описание" value={productionText} onChange={setProductionText} rows={4} />
-          <RepeatableList title="Пункты списка (галочки)" addLabel="Добавить пункт" onAdd={() => setProductionList([...productionList, emptyCheckItem()])}>
-            {productionList.map((item, i) => (
+        <AdminSectionCard title="7. Собственное производство" subtitle="Текст со списком пунктов и плитка показателей справа">
+          <TextField label="Заголовок" value={model.production.title} onChange={(v) => patch('production', { ...model.production, title: v })} />
+          <TextareaField label="Описание" value={model.production.text} onChange={(v) => patch('production', { ...model.production, text: v })} rows={4} />
+          <RepeatableList
+            title="Пункты списка (галочки)"
+            addLabel="Добавить пункт"
+            onAdd={() => patch('production', { ...model.production, list: [...model.production.list, ''] })}
+          >
+            {model.production.list.map((text, i) => (
               <div key={i} className="grid grid-cols-[1fr_auto] gap-2 items-center">
-                <input
-                  value={item.text}
-                  onChange={(e) => updateProductionItem(i, e.target.value)}
-                  placeholder="Текст пункта"
-                  className="bg-gray-950 border border-white/10 rounded-lg px-3 py-1.5 text-xs text-white placeholder-gray-600 focus:outline-none focus:border-brand-500/50"
-                />
+                <input value={text} onChange={(e) => updateProductionItem(i, e.target.value)} placeholder="Текст пункта" className={inputCls} />
                 <button
                   type="button"
-                  onClick={() => setProductionList(productionList.filter((_, pi) => pi !== i))}
+                  onClick={() => patch('production', { ...model.production, list: model.production.list.filter((_, pi) => pi !== i) })}
                   className="text-gray-500 hover:text-brand-400 text-sm px-1"
                   aria-label="Удалить"
                 >
@@ -428,33 +409,22 @@ export default function AdminHomePageEditor() {
             ))}
           </RepeatableList>
           <div className="grid sm:grid-cols-2 gap-3">
-            <TextField label="Текст ссылки «Подробнее о производстве»" value={productionLinkText} onChange={setProductionLinkText} />
-            <TextField label="Ссылка" value={productionLinkUrl} onChange={setProductionLinkUrl} />
+            <TextField label="Текст ссылки «Подробнее о производстве»" value={model.production.linkText} onChange={(v) => patch('production', { ...model.production, linkText: v })} />
+            <TextField label="Ссылка" value={model.production.linkUrl} onChange={(v) => patch('production', { ...model.production, linkUrl: v })} />
           </div>
-          <RepeatableList title="Плитка показателей (4 шт.)" addLabel="Добавить показатель" onAdd={() => setProductionTiles([...productionTiles, emptyStat()])}>
-            {productionTiles.map((tile, i) => (
+          <RepeatableList
+            title="Плитка показателей (4 шт.)"
+            addLabel="Добавить показатель"
+            onAdd={() => patch('production', { ...model.production, tiles: [...model.production.tiles, { value: '', unit: '', label: '' }] })}
+          >
+            {model.production.tiles.map((tile, i) => (
               <div key={i} className="grid grid-cols-1 sm:grid-cols-[1fr_1fr_2fr_auto] gap-2 items-center">
-                <input
-                  value={tile.value}
-                  onChange={(e) => updateProductionTile(i, { value: e.target.value })}
-                  placeholder="Значение"
-                  className="bg-gray-950 border border-white/10 rounded-lg px-3 py-1.5 text-xs text-white placeholder-gray-600 focus:outline-none focus:border-brand-500/50"
-                />
-                <input
-                  value={tile.unit}
-                  onChange={(e) => updateProductionTile(i, { unit: e.target.value })}
-                  placeholder="Единица"
-                  className="bg-gray-950 border border-white/10 rounded-lg px-3 py-1.5 text-xs text-white placeholder-gray-600 focus:outline-none focus:border-brand-500/50"
-                />
-                <input
-                  value={tile.label}
-                  onChange={(e) => updateProductionTile(i, { label: e.target.value })}
-                  placeholder="Подпись"
-                  className="bg-gray-950 border border-white/10 rounded-lg px-3 py-1.5 text-xs text-white placeholder-gray-600 focus:outline-none focus:border-brand-500/50"
-                />
+                <input value={tile.value} onChange={(e) => updateProductionTile(i, { value: e.target.value })} placeholder="Значение" className={inputCls} />
+                <input value={tile.unit} onChange={(e) => updateProductionTile(i, { unit: e.target.value })} placeholder="Единица" className={inputCls} />
+                <input value={tile.label} onChange={(e) => updateProductionTile(i, { label: e.target.value })} placeholder="Подпись" className={inputCls} />
                 <button
                   type="button"
-                  onClick={() => setProductionTiles(productionTiles.filter((_, ti) => ti !== i))}
+                  onClick={() => patch('production', { ...model.production, tiles: model.production.tiles.filter((_, ti) => ti !== i) })}
                   className="text-gray-500 hover:text-brand-400 text-sm px-1 justify-self-start"
                   aria-label="Удалить"
                 >
@@ -466,72 +436,63 @@ export default function AdminHomePageEditor() {
         </AdminSectionCard>
 
         {/* ==================== 8. АПТС ==================== */}
-        <AdminSectionCard
-          title="8. Членство в ассоциации (АПТС)"
-          subtitle="Плашка с текстом, ссылкой и логотипом ассоциации"
-        >
-          <TextField label="Плашка (бейдж)" value={aptsBadge} onChange={setAptsBadge} />
-          <TextareaField label="Заголовок" value={aptsTitle} onChange={setAptsTitle} rows={2} />
-          <TextareaField label="Текст" value={aptsText} onChange={setAptsText} rows={3} />
+        <AdminSectionCard title="8. Членство в ассоциации (АПТС)" subtitle="Плашка с текстом, ссылкой и логотипом ассоциации">
+          <TextField label="Плашка (бейдж)" value={model.apts.badge} onChange={(v) => patch('apts', { ...model.apts, badge: v })} />
+          <TextareaField label="Заголовок" value={model.apts.title} onChange={(v) => patch('apts', { ...model.apts, title: v })} rows={2} />
+          <TextareaField label="Текст" value={model.apts.text} onChange={(v) => patch('apts', { ...model.apts, text: v })} rows={3} />
           <div className="grid sm:grid-cols-2 gap-3">
-            <TextField label="Текст ссылки" value={aptsLinkText} onChange={setAptsLinkText} />
-            <TextField label="URL ссылки" value={aptsLinkUrl} onChange={setAptsLinkUrl} />
+            <TextField label="Текст ссылки" value={model.apts.linkText} onChange={(v) => patch('apts', { ...model.apts, linkText: v })} />
+            <TextField label="URL ссылки" value={model.apts.linkUrl} onChange={(v) => patch('apts', { ...model.apts, linkUrl: v })} />
           </div>
-          <ImageField label="Логотип ассоциации" value={aptsLogo} onChange={setAptsLogo} />
-          <TextareaField label="Подпись под логотипом" value={aptsLogoCaption} onChange={setAptsLogoCaption} rows={2} />
+          <ImageField
+            label="Логотип ассоциации"
+            value={model.apts.logoId}
+            previewUrl={model.apts.logoUrl}
+            onUpload={(mediaId, url) => patch('apts', { ...model.apts, logoId: mediaId, logoUrl: url })}
+          />
+          <TextareaField label="Подпись под логотипом" value={model.apts.logoCaption} onChange={(v) => patch('apts', { ...model.apts, logoCaption: v })} rows={2} />
         </AdminSectionCard>
 
         {/* ==================== 9. ПРЕДСТАВИТЕЛЬСТВА ==================== */}
-        <AdminSectionCard
-          title="9. Наши представительства"
-          subtitle="Карточки дилеров управляются отдельно — здесь только заголовки блока"
-        >
-          <TextField label="Плашка (бейдж)" value={dealersBadge} onChange={setDealersBadge} />
-          <TextField label="Заголовок" value={dealersTitle} onChange={setDealersTitle} />
-          <TextareaField label="Подзаголовок" value={dealersSubtitle} onChange={setDealersSubtitle} rows={2} />
-          <p className="text-xs text-gray-500">
-            Список представительств редактируется в разделе «Страницы → Контакты → Представительства».
-          </p>
+        <AdminSectionCard title="9. Наши представительства" subtitle="Карточки дилеров управляются отдельно — здесь только заголовки блока">
+          <TextField label="Плашка (бейдж)" value={model.dealers.badge} onChange={(v) => patch('dealers', { ...model.dealers, badge: v })} />
+          <TextField label="Заголовок" value={model.dealers.title} onChange={(v) => patch('dealers', { ...model.dealers, title: v })} />
+          <TextareaField label="Подзаголовок" value={model.dealers.subtitle} onChange={(v) => patch('dealers', { ...model.dealers, subtitle: v })} rows={2} />
+          <p className="text-xs text-gray-500">Список представительств берётся из API (GET /api/v1/public/dealers).</p>
         </AdminSectionCard>
 
         {/* ==================== 10. ЗАЯВКА ==================== */}
-        <AdminSectionCard
-          title="10. Блок заявки (CTA с формой)"
-          subtitle="Текстовая часть слева; поля самой формы заявки — глобальные настройки"
-          badge="CTA"
-        >
-          <TextField label="Плашка (бейдж)" value={ctaBadge} onChange={setCtaBadge} />
+        <AdminSectionCard title="10. Блок заявки (CTA с формой)" subtitle="Текстовая часть слева; поля самой формы заявки — глобальные настройки" badge="CTA">
+          <TextField label="Плашка (бейдж)" value={model.cta.badge} onChange={(v) => patch('cta', { ...model.cta, badge: v })} />
           <div className="grid sm:grid-cols-2 gap-3">
-            <TextField label="Заголовок (первая часть)" value={ctaTitleFirst} onChange={setCtaTitleFirst} />
-            <TextField label="Заголовок (акцентная часть)" value={ctaTitleAccent} onChange={setCtaTitleAccent} />
+            <TextField label="Заголовок (первая часть)" value={model.cta.titleFirst} onChange={(v) => patch('cta', { ...model.cta, titleFirst: v })} />
+            <TextField label="Заголовок (акцентная часть)" value={model.cta.titleAccent} onChange={(v) => patch('cta', { ...model.cta, titleAccent: v })} />
           </div>
-          <TextareaField label="Текст под заголовком" value={ctaText} onChange={setCtaText} rows={3} />
-          <RepeatableList title="Список преимуществ" addLabel="Добавить преимущество" onAdd={() => setCtaBenefits([...ctaBenefits, emptyCtaBenefit()])}>
-            {ctaBenefits.map((b, i) => (
+          <TextareaField label="Текст под заголовком" value={model.cta.text} onChange={(v) => patch('cta', { ...model.cta, text: v })} rows={3} />
+          <RepeatableList
+            title="Список преимуществ"
+            addLabel="Добавить преимущество"
+            onAdd={() => patch('cta', { ...model.cta, benefits: [...model.cta.benefits, { title: '', desc: '' }] })}
+          >
+            {model.cta.benefits.map((b, i) => (
               <SubBlock key={i} title={`Преимущество ${i + 1}`}>
                 <TextField label="Заголовок" value={b.title} onChange={(v) => updateCtaBenefit(i, { title: v })} />
                 <TextField label="Подпись" value={b.desc} onChange={(v) => updateCtaBenefit(i, { desc: v })} />
               </SubBlock>
             ))}
           </RepeatableList>
-          <RepeatableList title="Мини-показатели (3 шт.)" addLabel="Добавить показатель" onAdd={() => setCtaMiniStats([...ctaMiniStats, emptyCtaMiniStat()])}>
-            {ctaMiniStats.map((s, i) => (
+          <RepeatableList
+            title="Мини-показатели (3 шт.)"
+            addLabel="Добавить показатель"
+            onAdd={() => patch('cta', { ...model.cta, miniStats: [...model.cta.miniStats, { value: '', label: '' }] })}
+          >
+            {model.cta.miniStats.map((s, i) => (
               <div key={i} className="grid grid-cols-[1fr_2fr_auto] gap-2 items-center">
-                <input
-                  value={s.value}
-                  onChange={(e) => updateCtaMiniStat(i, { value: e.target.value })}
-                  placeholder="Значение"
-                  className="bg-gray-950 border border-white/10 rounded-lg px-3 py-1.5 text-xs text-white placeholder-gray-600 focus:outline-none focus:border-brand-500/50"
-                />
-                <input
-                  value={s.label}
-                  onChange={(e) => updateCtaMiniStat(i, { label: e.target.value })}
-                  placeholder="Подпись"
-                  className="bg-gray-950 border border-white/10 rounded-lg px-3 py-1.5 text-xs text-white placeholder-gray-600 focus:outline-none focus:border-brand-500/50"
-                />
+                <input value={s.value} onChange={(e) => updateCtaMiniStat(i, { value: e.target.value })} placeholder="Значение" className={inputCls} />
+                <input value={s.label} onChange={(e) => updateCtaMiniStat(i, { label: e.target.value })} placeholder="Подпись" className={inputCls} />
                 <button
                   type="button"
-                  onClick={() => setCtaMiniStats(ctaMiniStats.filter((_, mi) => mi !== i))}
+                  onClick={() => patch('cta', { ...model.cta, miniStats: model.cta.miniStats.filter((_, mi) => mi !== i) })}
                   className="text-gray-500 hover:text-brand-400 text-sm px-1"
                   aria-label="Удалить"
                 >
@@ -540,7 +501,7 @@ export default function AdminHomePageEditor() {
               </div>
             ))}
           </RepeatableList>
-          <TextField label="Заголовок формы заявки" value={formTitle} onChange={setFormTitle} />
+          <TextField label="Заголовок формы заявки" value={model.cta.formTitle} onChange={(v) => patch('cta', { ...model.cta, formTitle: v })} />
         </AdminSectionCard>
       </div>
     </div>
