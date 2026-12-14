@@ -237,8 +237,8 @@ export default function AdminEnergyEfficiencyEditorPage() {
           badge="Блог"
         >
           {/* --- 2a. Карточка статьи --- */}
-          <SubBlock title="Карточка статьи">
-            <ImageField label="Изображение карточки" value={certCardImage} onChange={setCertCardImage} />
+          <SubBlock title="Карточка статьи">onUpload
+            <ImageField label="Изображение карточки" value={certCardImage} onUpload={setCertCardImage} />
             <div className="grid sm:grid-cols-2 gap-3">
               <TextField label="Иконка категории (название)" value={certCardIcon} onChange={setCertCardIcon} hint="например: award" />
               <TextField label="Подпись категории" value={certCardCategory} onChange={setCertCardCategory} />
@@ -338,7 +338,7 @@ export default function AdminEnergyEfficiencyEditorPage() {
           subtitle="Крупная статья с баннером, текстом и набором тегов"
           badge="Статья"
         >
-          <ImageField label="Изображение-баннер" value={techSection.image} onChange={(v) => setTechSection((p) => ({ ...p, image: v }))} />
+          <ImageField label="Изображение-баннер" value={techSection.image} onUpload={(v) => setTechSection((p) => ({ ...p, image: v }))} />
           <div className="grid sm:grid-cols-2 gap-3">
             <TextField
               label="Иконка категории (название)"
@@ -425,7 +425,7 @@ export default function AdminEnergyEfficiencyEditorPage() {
           >
             {newsCards.map((card, i) => (
               <SubBlock key={i} title={`Новость ${i + 1}`}>
-                <ImageField label="Изображение" value={card.image} onChange={(v) => updateNewsCard(i, { image: v })} />
+                <ImageField label="Изображение" value={card.image} onUpload={(v) => updateNewsCard(i, { image: v })} />
                 <div className="grid sm:grid-cols-2 gap-3">
                   <TextField label="Дата" value={card.date} onChange={(v) => updateNewsCard(i, { date: v })} hint="например: 2026-10-27" />
                   <TextField label="Ссылка" value={card.link} onChange={(v) => updateNewsCard(i, { link: v })} />

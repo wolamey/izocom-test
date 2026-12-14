@@ -783,15 +783,26 @@ export function homePageFromApi(
         }
         break;
       }
-      case "dealers": {
-        const ex = extraOf(p);
-        m.dealers = {
-          badge: str(ex.badge),
-          title: cleanPayloadString(p.heading),
-          subtitle: str(ex.subtitle),
-        };
-        break;
-      }
+case 'dealers': {
+  const ex = extraOf(p);
+  const rawItems = Array.isArray(ex.items) ? (ex.items as Dict[]) : [];
+  m.dealers = {
+    badge: str(ex.badge),
+    title: cleanPayloadString(p.heading),
+    subtitle: str(ex.subtitle),
+    items: rawItems.map((it) => ({
+      name: str(it.name),
+      description: str(it.description),
+      phone: str(it.phone),
+      phone2: str(it.phone2),
+      email: str(it.email),
+      website: str(it.website),
+      address: str(it.address),
+      hours: str(it.hours),
+    })),
+  };
+  break;
+}
       default:
         // news_feed, documents, gallery, contacts, faq и пр. — сохраняем как есть
         m.unknownSections.push({

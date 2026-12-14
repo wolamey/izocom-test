@@ -95,7 +95,7 @@ export default function AdminArticleEditorPage() {
           <TextField label="Заголовок" value={title} onChange={setTitle} />
           <TextField label="Slug (URL)" value={slug} onChange={setSlug} hint="например: kak-vybrat-muftu" />
           <TextareaField label="Краткое описание (для карточки)" value={shortDescription} onChange={setShortDescription} rows={3} />
-          <ImageField label="Обложка статьи" value={coverImage} onChange={setCoverImage} />
+          <ImageField label="Обложка статьи" value={coverImage} onUpload={setCoverImage} />
           <div className="grid sm:grid-cols-3 gap-3">
             <TextField label="Просмотры" value={views} onChange={setViews} />
             <TextField label="Дата (ISO)" value={date} onChange={setDate} hint="2024-11-12" />
@@ -206,7 +206,7 @@ export default function AdminArticleEditorPage() {
                 )}
                 {block.type === 'image' && (
                   <>
-                    <ImageField label="Изображение" value={block.image} onChange={(v) => updateBlock<ImageBlock>(i, { image: v })} />
+                    <ImageField label="Изображение" value={block.image} onUpload={(v) => updateBlock<ImageBlock>(i, { image: v })} />
                     <TextField label="Подпись" value={block.caption} onChange={(v) => updateBlock<ImageBlock>(i, { caption: v })} />
                   </>
                 )}

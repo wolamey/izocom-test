@@ -133,7 +133,7 @@ export default function AdminProjectEditorPage() {
           subtitle="Баннер 21:9, вступительный текст и полный текст"
           badge="Контент"
         >
-          <ImageField label="Изображение-баннер (21:9)" value={coverImage} onChange={setCoverImage} />
+          <ImageField label="Изображение-баннер (21:9)" value={coverImage} onUpload={setCoverImage} />
           <TextField label="Alt-текст баннера" value={coverImageAlt} onChange={setCoverImageAlt} />
           <TextareaField
             label="Вступление (intro)"
@@ -227,7 +227,7 @@ export default function AdminProjectEditorPage() {
                 )}
                 {block.type === 'image' && (
                   <>
-                    <ImageField label="Изображение" value={block.image} onChange={(v) => updateBlock<ImageBlock>(i, { image: v })} />
+                    <ImageField label="Изображение" value={block.image} onUpload={(v) => updateBlock<ImageBlock>(i, { image: v })} />
                     <TextField label="Подпись" value={block.caption} onChange={(v) => updateBlock<ImageBlock>(i, { caption: v })} />
                   </>
                 )}

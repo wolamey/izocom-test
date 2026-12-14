@@ -94,7 +94,7 @@ export default function AdminAllAboutPipesEditorPage() {
           </div>
           <TextareaField label="Абзац 1" value={heroText1} onChange={setHeroText1} rows={3} />
           <TextareaField label="Абзац 2" value={heroText2} onChange={setHeroText2} rows={3} />
-          <ImageField label="Изображение справа" value={heroImage} onChange={setHeroImage} />
+          <ImageField label="Изображение справа" value={heroImage} onUpload={setHeroImage} />
           <TextField label="Alt-текст изображения" value={heroImageAlt} onChange={setHeroImageAlt} />
         </AdminSectionCard>
 
@@ -147,7 +147,7 @@ export default function AdminAllAboutPipesEditorPage() {
               <SubBlock key={i} title={`Новость ${i + 1}`}>
                 <TextField label="Slug новости" value={n.slug} onChange={(v) => updateNews(i, { slug: v })} hint="из раздела /news/{slug}" />
                 <TextField label="Заголовок" value={n.title} onChange={(v) => updateNews(i, { title: v })} />
-                <ImageField label="Изображение" value={n.image} onChange={(v) => updateNews(i, { image: v })} />
+                <ImageField label="Изображение" value={n.image} onUpload={(v) => updateNews(i, { image: v })} />
               </SubBlock>
             ))}
           </RepeatableList>

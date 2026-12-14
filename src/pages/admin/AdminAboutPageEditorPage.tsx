@@ -266,7 +266,7 @@ export default function AdminAboutPageEditor() {
           <RepeatableList title="Слайды презентации" addLabel="Добавить слайд" onAdd={() => setSlides([...slides, emptyPresentationSlide()])}>
             {slides.map((slide, i) => (
               <SubBlock key={i} title={`Слайд ${i + 1}`}>
-                <ImageField label="Изображение слайда" value={slide.image} onChange={(v) => updateSlide(i, { image: v })} />
+                <ImageField label="Изображение слайда" value={slide.image} onUpload={(v) => updateSlide(i, { image: v })} />
                 <TextField label="Alt-текст" value={slide.alt} onChange={(v) => updateSlide(i, { alt: v })} />
                 <button
                   type="button"
