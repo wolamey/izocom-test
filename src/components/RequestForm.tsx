@@ -158,7 +158,7 @@ export default function RequestForm({ productName, compact = false }: RequestFor
       )}
 
       <div>
-        <label className="flex items-start gap-2 cursor-pointer">
+        <label className="flex items-start gap-2 my-3 cursor-pointer">
           <input
             type="checkbox"
             checked={form.consent}
