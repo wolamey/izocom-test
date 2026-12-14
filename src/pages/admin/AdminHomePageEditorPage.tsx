@@ -3,11 +3,11 @@
 // Преимущества, Статистика, О компании, Производство, АПТС, Представительства, Заявка.
 // Данные загружаются и сохраняются через Изоком Пласт API (конструктор страниц):
 //   GET  /api/v1/public/pages/home + GET /api/v1/admin/pages/{id} — загрузка
-//   POST/PATCH /api/v1/admin/pages                                — сохранение черновика
+//   POST/PATCH /api/v1/admin/pages                                — сохранение
 //   POST /api/v1/admin/pages/{id}/publish                         — публикация
 import { useCallback, useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
-import { AdminSectionCard, TextField, TextareaField, ImageField, RepeatableList } from '../../components/admin/fields';
+import { TextField, TextareaField, ImageField, RepeatableList } from '../../components/admin/fields';
 import { emptyHomePage } from '../../lib/homePage';
 import type { HomePageModel } from '../../lib/homePage';
 import { loadHomeModel, saveHomeModel } from '../../lib/homePageService';
@@ -29,6 +29,44 @@ function SubBlock({ title, children }: { title: string; children: ReactNode }) {
     <div className="bg-gray-900/60 border border-white/10 rounded-xl p-4">
       <p className="text-sm font-semibold text-gray-200 mb-3">{title}</p>
       <div className="space-y-3">{children}</div>
+    </div>
+  );
+}
+
+/** Аккордеон-секция: по умолчанию свёрнута, видно название/бейдж/подзаголовок. */
+function CollapsibleCard({
+  title,
+  subtitle,
+  badge,
+  defaultOpen = false,
+  children,
+}: {
+  title: string;
+  subtitle?: string;
+  badge?: string;
+  defaultOpen?: boolean;
+  children: ReactNode;
+}) {
+  const [open, setOpen] = useState(defaultOpen);
+  return (
+    <div className="bg-gray-900/40 border border-white/10 rounded-2xl overflow-hidden">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        className="w-full flex items-center gap-3 px-4 sm:px-5 py-3 text-left hover:bg-white/5 transition-colors"
+      >
+        <span className="flex-1 min-w-0">
+          <span className="flex items-center gap-2 flex-wrap">
+            <span className="text-sm sm:text-base font-semibold text-white">{title}</span>
+         
+          </span>
+          {subtitle && <span className="block text-xs text-gray-500 mt-0.5">{subtitle}</span>}
+        </span>
+        <span className={`text-gray-400 transition-transform duration-300 ${open ? 'rotate-180' : ''}`}>
+          ▼
+        </span>
+      </button>
+      {open && <div className="px-4 sm:px-5 pb-4 sm:pb-5 pt-1 border-t border-white/5 space-y-3">{children}</div>}
     </div>
   );
 }
@@ -111,7 +149,8 @@ export default function AdminHomePageEditor() {
     patch('cta', { ...model.cta, benefits: model.cta.benefits.map((b, idx) => (idx === i ? { ...b, ...p } : b)) });
   const updateCtaMiniStat = (i: number, p: Partial<HomePageModel['cta']['miniStats'][number]>) =>
     patch('cta', { ...model.cta, miniStats: model.cta.miniStats.map((s, idx) => (idx === i ? { ...s, ...p } : s)) });
-
+const updateDealer = (i: number, p: Partial<HomePageModel['dealers']['items'][number]>) =>
+  patch('dealers', { ...model.dealers, items: model.dealers.items.map((it, idx) => (idx === i ? { ...it, ...p } : it)) });
   // ===== Сохранение =====
   const doSave = async (publish: boolean) => {
     setSaveState('saving');
@@ -165,19 +204,11 @@ export default function AdminHomePageEditor() {
 
   return (
     <div className="pb-10">
-      {/* Шапка редактора */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-6">
+      {/* Шапка редактора — sticky, кнопки сохранения всегда на виду */}
+      <div className="sticky top-0 z-30 -mx-4 px-4 py-3 mb-6 rounded-lg backdrop-blur border-b border-white/10 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
           <p className="text-xs uppercase tracking-wider text-brand-400 font-semibold mb-1">Страницы</p>
           <h1 className="text-2xl font-bold text-white">Редактор главной страницы</h1>
-          <p className="text-sm text-gray-500 mt-1">
-            Блоки соответствуют структуре главной страницы сайта.{' '}
-            {model.pageId && (
-              <>
-                Версия на сервере: <span className="text-gray-300">v{model.version}</span>
-              </>
-            )}
-          </p>
           <div className="flex items-center gap-2 mt-2 flex-wrap">
             <span className={`px-2 py-0.5 border rounded-full text-[11px] font-medium ${statusBadge.cls}`}>{statusBadge.text}</span>
             {dirty && <span className="text-[11px] text-yellow-400">● есть несохранённые изменения</span>}
@@ -186,18 +217,11 @@ export default function AdminHomePageEditor() {
         <div className="shrink-0 flex flex-col items-end gap-2">
           <div className="flex gap-2">
             <button
-              onClick={() => void doSave(false)}
-              disabled={saveState === 'saving'}
-              className="bg-brand-600 hover:bg-brand-700 active:bg-brand-800 disabled:opacity-60 text-white text-sm font-medium rounded-lg px-5 py-2.5 transition-colors shadow-lg shadow-brand-600/20"
-            >
-              {saveState === 'saving' ? 'Сохранение…' : 'Сохранить черновик'}
-            </button>
-            <button
               onClick={() => void doSave(true)}
               disabled={saveState === 'saving'}
               className="bg-green-600 hover:bg-green-700 active:bg-green-800 disabled:opacity-60 text-white text-sm font-medium rounded-lg px-5 py-2.5 transition-colors shadow-lg shadow-green-600/20"
             >
-              Сохранить и опубликовать
+              {saveState === 'saving' ? 'Сохранение…' : 'Сохранить и опубликовать'}
             </button>
           </div>
           {saveState === 'saved' && !dirty && (
@@ -209,9 +233,9 @@ export default function AdminHomePageEditor() {
         </div>
       </div>
 
-      <div className="space-y-6">
+      <div className="space-y-4">
         {/* ==================== 1. HERO ==================== */}
-        <AdminSectionCard
+        <CollapsibleCard
           title="1. Первый экран (Hero-слайдер)"
           subtitle="Верхний баннер с автоматической сменой слайдов"
           badge="Слайдер"
@@ -231,9 +255,9 @@ export default function AdminHomePageEditor() {
                 />
                 <div className="grid sm:grid-cols-2 gap-3">
                   <TextField label="Текст основной кнопки" value={slide.primaryButtonText} onChange={(v) => updateSlide(i, { primaryButtonText: v })} />
-                  <TextField label="Ссылка основной кнопки" value={slide.primaryButtonLink} onChange={(v) => updateSlide(i, { primaryButtonLink: v })} />
+                  <TextField label="Ссылка основной кнопки" value={slide.primaryButtonLink} onChange={(v) => updateSlide(i, { primaryButtonLink: v })} hint="Абсолютный URL: https://..." />
                   <TextField label="Текст вторичной кнопки" value={slide.secondaryButtonText} onChange={(v) => updateSlide(i, { secondaryButtonText: v })} />
-                  <TextField label="Ссылка вторичной кнопки" value={slide.secondaryButtonLink} onChange={(v) => updateSlide(i, { secondaryButtonLink: v })} />
+                  <TextField label="Ссылка вторичной кнопки" value={slide.secondaryButtonLink} onChange={(v) => updateSlide(i, { secondaryButtonLink: v })} hint="Абсолютный URL: https://..." />
                 </div>
                 <RepeatableList
                   title="Мини-статистика слайда (3 значения)"
@@ -258,10 +282,10 @@ export default function AdminHomePageEditor() {
               </SubBlock>
             ))}
           </RepeatableList>
-        </AdminSectionCard>
+        </CollapsibleCard>
 
         {/* ==================== 2. КАТАЛОГ ==================== */}
-        <AdminSectionCard
+        <CollapsibleCard
           title="2. Каталог на главной («Что производим»)"
           subtitle="Карточки категорий берутся из каталога API — здесь редактируются только заголовки блока"
         >
@@ -272,10 +296,10 @@ export default function AdminHomePageEditor() {
             <TextField label="Текст кнопки «Весь каталог»" value={model.catalog.buttonText} onChange={(v) => patch('catalog', { ...model.catalog, buttonText: v })} />
             <TextField label="Ссылка кнопки" value={model.catalog.buttonLink} onChange={(v) => patch('catalog', { ...model.catalog, buttonLink: v })} />
           </div>
-        </AdminSectionCard>
+        </CollapsibleCard>
 
         {/* ==================== 3. ОБЛАСТИ ПРИМЕНЕНИЯ ==================== */}
-        <AdminSectionCard
+        <CollapsibleCard
           title="3. Области применения"
           subtitle="Интерактивный список отраслей с визуальной схемой справа"
           badge="Список"
@@ -283,13 +307,20 @@ export default function AdminHomePageEditor() {
           <TextField label="Заголовок блока" value={model.areasTitle} onChange={(v) => patch('areasTitle', v)} />
           <TextareaField label="Подзаголовок" value={model.areasSubtitle} onChange={(v) => patch('areasSubtitle', v)} rows={2} />
           <TextField label="Подпись под схемой" value={model.areasCaption} onChange={(v) => patch('areasCaption', v)} />
-          <RepeatableList title="Отрасли" addLabel="Добавить отрасль" onAdd={() => patchNested('areas', (arr) => [...arr, { title: '', desc: '', info: '', icon: '' }])}>
+          <RepeatableList
+            title="Отрасли"
+            addLabel="Добавить отрасль"
+            onAdd={() => patchNested('areas', (arr) => [...arr, { title: '', desc: '', info: '', iconId: '', iconUrl: '' }])}
+          >
             {model.areas.map((area, i) => (
               <SubBlock key={i} title={`Отрасль ${i + 1}`}>
-                <div className="grid sm:grid-cols-2 gap-3">
-                  <TextField label="Название" value={area.title} onChange={(v) => updateArea(i, { title: v })} />
-                  <TextField label="Иконка (название)" value={area.icon} onChange={(v) => updateArea(i, { icon: v })} hint="например: heat-network, industry, oil" />
-                </div>
+                <TextField label="Название" value={area.title} onChange={(v) => updateArea(i, { title: v })} />
+                <ImageField
+                  label="Иконка отрасли"
+                  value={area.iconId}
+                  previewUrl={area.iconUrl}
+                  onUpload={(mediaId, url) => updateArea(i, { iconId: mediaId, iconUrl: url })}
+                />
                 <TextareaField label="Краткое описание" value={area.desc} onChange={(v) => updateArea(i, { desc: v })} rows={2} />
                 <TextareaField label="Всплывающая информация (при наведении)" value={area.info} onChange={(v) => updateArea(i, { info: v })} rows={2} />
                 <button
@@ -302,10 +333,10 @@ export default function AdminHomePageEditor() {
               </SubBlock>
             ))}
           </RepeatableList>
-        </AdminSectionCard>
+        </CollapsibleCard>
 
         {/* ==================== 4. ПРЕИМУЩЕСТВА ==================== */}
-        <AdminSectionCard
+        <CollapsibleCard
           title="4. Преимущества («Почему выбирают нас»)"
           subtitle="Аккордеон с раскрывающимися пунктами"
           badge="Аккордеон"
@@ -316,14 +347,22 @@ export default function AdminHomePageEditor() {
           <RepeatableList
             title="Пункты преимуществ"
             addLabel="Добавить пункт"
-            onAdd={() => patch('advantages', { ...model.advantages, items: [...model.advantages.items, { title: '', desc: '', stat: '', statLabel: '', icon: '' }] })}
+            onAdd={() =>
+              patch('advantages', {
+                ...model.advantages,
+                items: [...model.advantages.items, { title: '', desc: '', stat: '', statLabel: '', iconId: '', iconUrl: '' }],
+              })
+            }
           >
             {model.advantages.items.map((item, i) => (
               <SubBlock key={i} title={`Пункт ${i + 1}`}>
-                <div className="grid sm:grid-cols-2 gap-3">
-                  <TextField label="Заголовок" value={item.title} onChange={(v) => updateAdv(i, { title: v })} />
-                  <TextField label="Иконка (название)" value={item.icon} onChange={(v) => updateAdv(i, { icon: v })} />
-                </div>
+                <TextField label="Заголовок" value={item.title} onChange={(v) => updateAdv(i, { title: v })} />
+                <ImageField
+                  label="Иконка преимущества"
+                  value={item.iconId}
+                  previewUrl={item.iconUrl}
+                  onUpload={(mediaId, url) => updateAdv(i, { iconId: mediaId, iconUrl: url })}
+                />
                 <TextareaField label="Описание" value={item.desc} onChange={(v) => updateAdv(i, { desc: v })} rows={3} />
                 <div className="grid sm:grid-cols-2 gap-3">
                   <TextField label="Число (крупная цифра)" value={item.stat} onChange={(v) => updateAdv(i, { stat: v })} />
@@ -332,10 +371,10 @@ export default function AdminHomePageEditor() {
               </SubBlock>
             ))}
           </RepeatableList>
-        </AdminSectionCard>
+        </CollapsibleCard>
 
         {/* ==================== 5. ЦИФРЫ ==================== */}
-        <AdminSectionCard
+        <CollapsibleCard
           title="5. Статистика («Цифры говорят сами за себя»)"
           subtitle="Сетка крупных показателей + CTA-плашка под ней"
           badge="Цифры"
@@ -345,7 +384,11 @@ export default function AdminHomePageEditor() {
             <TextField label="Заголовок (акцентная часть)" value={model.stats.titleAccent} onChange={(v) => patch('stats', { ...model.stats, titleAccent: v })} />
           </div>
           <TextareaField label="Подзаголовок" value={model.stats.subtitle} onChange={(v) => patch('stats', { ...model.stats, subtitle: v })} rows={2} />
-          <RepeatableList title="Показатели" addLabel="Добавить показатель" onAdd={() => patch('stats', { ...model.stats, items: [...model.stats.items, { value: '', unit: '', label: '' }] })}>
+          <RepeatableList
+            title="Показатели"
+            addLabel="Добавить показатель"
+            onAdd={() => patch('stats', { ...model.stats, items: [...model.stats.items, { value: '', unit: '', label: '' }] })}
+          >
             {model.stats.items.map((stat, i) => (
               <div key={i} className="grid grid-cols-1 sm:grid-cols-[1fr_1fr_2fr_auto] gap-2 items-center">
                 <input value={stat.value} onChange={(e) => updateStat(i, { value: e.target.value })} placeholder="Значение" className={inputCls} />
@@ -367,26 +410,26 @@ export default function AdminHomePageEditor() {
             <TextField label="Текст кнопки" value={model.stats.ctaButtonText} onChange={(v) => patch('stats', { ...model.stats, ctaButtonText: v })} />
             <TextField label="Ссылка кнопки" value={model.stats.ctaButtonLink} onChange={(v) => patch('stats', { ...model.stats, ctaButtonLink: v })} />
           </div>
-        </AdminSectionCard>
+        </CollapsibleCard>
 
         {/* ==================== 6. О КОМПАНИИ ==================== */}
-        <AdminSectionCard title="6. О компании" subtitle="Текстовый блок слева, видео YouTube справа">
+        <CollapsibleCard title="6. О компании" subtitle="Текстовый блок слева, видео YouTube справа">
           <TextField label="Плашка (бейдж)" value={model.about.badge} onChange={(v) => patch('about', { ...model.about, badge: v })} />
           <TextField label="Заголовок" value={model.about.title} onChange={(v) => patch('about', { ...model.about, title: v })} />
           <TextareaField label="Абзац 1" value={model.about.text1} onChange={(v) => patch('about', { ...model.about, text1: v })} rows={4} />
           <TextareaField label="Абзац 2" value={model.about.text2} onChange={(v) => patch('about', { ...model.about, text2: v })} rows={4} />
           <div className="grid sm:grid-cols-2 gap-3">
             <TextField label="Текст основной кнопки" value={model.about.primaryButtonText} onChange={(v) => patch('about', { ...model.about, primaryButtonText: v })} />
-            <TextField label="Ссылка основной кнопки" value={model.about.primaryButtonLink} onChange={(v) => patch('about', { ...model.about, primaryButtonLink: v })} />
+            <TextField label="Ссылка основной кнопки" value={model.about.primaryButtonLink} onChange={(v) => patch('about', { ...model.about, primaryButtonLink: v })} hint="Абсолютный URL: https://..." />
             <TextField label="Текст вторичной кнопки" value={model.about.secondaryButtonText} onChange={(v) => patch('about', { ...model.about, secondaryButtonText: v })} />
-            <TextField label="Ссылка вторичной кнопки" value={model.about.secondaryButtonLink} onChange={(v) => patch('about', { ...model.about, secondaryButtonLink: v })} />
+            <TextField label="Ссылка вторичной кнопки" value={model.about.secondaryButtonLink} onChange={(v) => patch('about', { ...model.about, secondaryButtonLink: v })} hint="Абсолютный URL: https://..." />
           </div>
           <TextField label="URL видео (YouTube embed)" value={model.about.videoUrl} onChange={(v) => patch('about', { ...model.about, videoUrl: v })} hint="https://www.youtube.com/embed/..." />
           <TextField label="Название видео (alt/title)" value={model.about.videoTitle} onChange={(v) => patch('about', { ...model.about, videoTitle: v })} />
-        </AdminSectionCard>
+        </CollapsibleCard>
 
         {/* ==================== 7. ПРОИЗВОДСТВО ==================== */}
-        <AdminSectionCard title="7. Собственное производство" subtitle="Текст со списком пунктов и плитка показателей справа">
+        <CollapsibleCard title="7. Собственное производство" subtitle="Текст со списком пунктов и плитка показателей справа">
           <TextField label="Заголовок" value={model.production.title} onChange={(v) => patch('production', { ...model.production, title: v })} />
           <TextareaField label="Описание" value={model.production.text} onChange={(v) => patch('production', { ...model.production, text: v })} rows={4} />
           <RepeatableList
@@ -410,39 +453,46 @@ export default function AdminHomePageEditor() {
           </RepeatableList>
           <div className="grid sm:grid-cols-2 gap-3">
             <TextField label="Текст ссылки «Подробнее о производстве»" value={model.production.linkText} onChange={(v) => patch('production', { ...model.production, linkText: v })} />
-            <TextField label="Ссылка" value={model.production.linkUrl} onChange={(v) => patch('production', { ...model.production, linkUrl: v })} />
+            <TextField label="Ссылка" value={model.production.linkUrl} onChange={(v) => patch('production', { ...model.production, linkUrl: v })} hint="Абсолютный URL: https://..." />
           </div>
           <RepeatableList
-            title="Плитка показателей (4 шт.)"
+            title="Плитка показателей"
             addLabel="Добавить показатель"
-            onAdd={() => patch('production', { ...model.production, tiles: [...model.production.tiles, { value: '', unit: '', label: '' }] })}
+            onAdd={() => patch('production', { ...model.production, tiles: [...model.production.tiles, { value: '', unit: '', label: '', iconId: '', iconUrl: '' }] })}
           >
             {model.production.tiles.map((tile, i) => (
-              <div key={i} className="grid grid-cols-1 sm:grid-cols-[1fr_1fr_2fr_auto] gap-2 items-center">
-                <input value={tile.value} onChange={(e) => updateProductionTile(i, { value: e.target.value })} placeholder="Значение" className={inputCls} />
-                <input value={tile.unit} onChange={(e) => updateProductionTile(i, { unit: e.target.value })} placeholder="Единица" className={inputCls} />
-                <input value={tile.label} onChange={(e) => updateProductionTile(i, { label: e.target.value })} placeholder="Подпись" className={inputCls} />
+              <SubBlock key={i} title={`Показатель ${i + 1}`}>
+                <div className="grid sm:grid-cols-3 gap-3">
+                  <input value={tile.value} onChange={(e) => updateProductionTile(i, { value: e.target.value })} placeholder="Значение" className={inputCls} />
+                  <input value={tile.unit} onChange={(e) => updateProductionTile(i, { unit: e.target.value })} placeholder="Единица" className={inputCls} />
+                  <input value={tile.label} onChange={(e) => updateProductionTile(i, { label: e.target.value })} placeholder="Подпись" className={inputCls} />
+                </div>
+                <ImageField
+                  label="Иконка показателя"
+                  value={tile.iconId}
+                  previewUrl={tile.iconUrl}
+                  onUpload={(mediaId, url) => updateProductionTile(i, { iconId: mediaId, iconUrl: url })}
+                />
                 <button
                   type="button"
                   onClick={() => patch('production', { ...model.production, tiles: model.production.tiles.filter((_, ti) => ti !== i) })}
-                  className="text-gray-500 hover:text-brand-400 text-sm px-1 justify-self-start"
-                  aria-label="Удалить"
+                  className="text-xs text-gray-500 hover:text-red-400 transition-colors"
                 >
-                  ✕
+                  Удалить показатель
                 </button>
-              </div>
+              </SubBlock>
             ))}
           </RepeatableList>
-        </AdminSectionCard>
+        </CollapsibleCard>
 
         {/* ==================== 8. АПТС ==================== */}
-        <AdminSectionCard title="8. Членство в ассоциации (АПТС)" subtitle="Плашка с текстом, ссылкой и логотипом ассоциации">
+        <CollapsibleCard title="8. Членство в ассоциации (АПТС)" subtitle="Плашка с текстом, ссылкой и логотипом ассоциации">
           <TextField label="Плашка (бейдж)" value={model.apts.badge} onChange={(v) => patch('apts', { ...model.apts, badge: v })} />
           <TextareaField label="Заголовок" value={model.apts.title} onChange={(v) => patch('apts', { ...model.apts, title: v })} rows={2} />
           <TextareaField label="Текст" value={model.apts.text} onChange={(v) => patch('apts', { ...model.apts, text: v })} rows={3} />
           <div className="grid sm:grid-cols-2 gap-3">
             <TextField label="Текст ссылки" value={model.apts.linkText} onChange={(v) => patch('apts', { ...model.apts, linkText: v })} />
-            <TextField label="URL ссылки" value={model.apts.linkUrl} onChange={(v) => patch('apts', { ...model.apts, linkUrl: v })} />
+            <TextField label="URL ссылки" value={model.apts.linkUrl} onChange={(v) => patch('apts', { ...model.apts, linkUrl: v })} hint="Абсолютный URL: https://..." />
           </div>
           <ImageField
             label="Логотип ассоциации"
@@ -451,18 +501,49 @@ export default function AdminHomePageEditor() {
             onUpload={(mediaId, url) => patch('apts', { ...model.apts, logoId: mediaId, logoUrl: url })}
           />
           <TextareaField label="Подпись под логотипом" value={model.apts.logoCaption} onChange={(v) => patch('apts', { ...model.apts, logoCaption: v })} rows={2} />
-        </AdminSectionCard>
+        </CollapsibleCard>
 
         {/* ==================== 9. ПРЕДСТАВИТЕЛЬСТВА ==================== */}
-        <AdminSectionCard title="9. Наши представительства" subtitle="Карточки дилеров управляются отдельно — здесь только заголовки блока">
-          <TextField label="Плашка (бейдж)" value={model.dealers.badge} onChange={(v) => patch('dealers', { ...model.dealers, badge: v })} />
-          <TextField label="Заголовок" value={model.dealers.title} onChange={(v) => patch('dealers', { ...model.dealers, title: v })} />
-          <TextareaField label="Подзаголовок" value={model.dealers.subtitle} onChange={(v) => patch('dealers', { ...model.dealers, subtitle: v })} rows={2} />
-          <p className="text-xs text-gray-500">Список представительств берётся из API (GET /api/v1/public/dealers).</p>
-        </AdminSectionCard>
+  <CollapsibleCard title="9. Наши представительства" subtitle="Карточки представительств на главной">
+  <TextField label="Плашка (бейдж)" value={model.dealers.badge} onChange={(v) => patch('dealers', { ...model.dealers, badge: v })} />
+  <TextField label="Заголовок" value={model.dealers.title} onChange={(v) => patch('dealers', { ...model.dealers, title: v })} />
+  <TextareaField label="Подзаголовок" value={model.dealers.subtitle} onChange={(v) => patch('dealers', { ...model.dealers, subtitle: v })} rows={2} />
+
+  <RepeatableList
+    title="Представительства"
+    addLabel="Добавить представительство"
+    onAdd={() => patch('dealers', { ...model.dealers, items: [...model.dealers.items, { name: '', description: '', phone: '', phone2: '', email: '', website: '', address: '', hours: '' }] })}
+  >
+    {model.dealers.items.map((it, i) => (
+      <SubBlock key={i} title={`Представительство ${i + 1}`}>
+        <TextField label="Название" value={it.name} onChange={(v) => updateDealer(i, { name: v })} />
+        <TextareaField label="Описание" value={it.description} onChange={(v) => updateDealer(i, { description: v })} rows={2} />
+        <div className="grid sm:grid-cols-2 gap-3">
+          <TextField label="Телефон" value={it.phone} onChange={(v) => updateDealer(i, { phone: v })} />
+          <TextField label="Телефон 2" value={it.phone2} onChange={(v) => updateDealer(i, { phone2: v })} />
+          <TextField label="Email" value={it.email} onChange={(v) => updateDealer(i, { email: v })} />
+          <TextField label="Сайт" value={it.website} onChange={(v) => updateDealer(i, { website: v })} hint="Абсолютный URL: https://..." />
+        </div>
+        <TextareaField label="Адрес" value={it.address} onChange={(v) => updateDealer(i, { address: v })} rows={2} />
+        <TextField label="Часы работы" value={it.hours} onChange={(v) => updateDealer(i, { hours: v })} hint="например: Пн–Пт: 8:00 – 17:00" />
+        <button
+          type="button"
+          onClick={() => patch('dealers', { ...model.dealers, items: model.dealers.items.filter((_, di) => di !== i) })}
+          className="text-xs text-gray-500 hover:text-red-400 transition-colors"
+        >
+          Удалить представительство
+        </button>
+      </SubBlock>
+    ))}
+  </RepeatableList>
+</CollapsibleCard>
 
         {/* ==================== 10. ЗАЯВКА ==================== */}
-        <AdminSectionCard title="10. Блок заявки (CTA с формой)" subtitle="Текстовая часть слева; поля самой формы заявки — глобальные настройки" badge="CTA">
+        <CollapsibleCard
+          title="10. Блок заявки (CTA с формой)"
+          subtitle="Текстовая часть слева; поля самой формы заявки — глобальные настройки"
+          badge="CTA"
+        >
           <TextField label="Плашка (бейдж)" value={model.cta.badge} onChange={(v) => patch('cta', { ...model.cta, badge: v })} />
           <div className="grid sm:grid-cols-2 gap-3">
             <TextField label="Заголовок (первая часть)" value={model.cta.titleFirst} onChange={(v) => patch('cta', { ...model.cta, titleFirst: v })} />
@@ -482,7 +563,7 @@ export default function AdminHomePageEditor() {
             ))}
           </RepeatableList>
           <RepeatableList
-            title="Мини-показатели (3 шт.)"
+            title="Мини-показатели"
             addLabel="Добавить показатель"
             onAdd={() => patch('cta', { ...model.cta, miniStats: [...model.cta.miniStats, { value: '', label: '' }] })}
           >
@@ -502,7 +583,7 @@ export default function AdminHomePageEditor() {
             ))}
           </RepeatableList>
           <TextField label="Заголовок формы заявки" value={model.cta.formTitle} onChange={(v) => patch('cta', { ...model.cta, formTitle: v })} />
-        </AdminSectionCard>
+        </CollapsibleCard>
       </div>
     </div>
   );

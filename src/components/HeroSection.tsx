@@ -9,7 +9,7 @@ import type { HeroSlide } from '../lib/homePage';
 interface Slide {
   badge: string;
   title: string;
-  subtitle: string;
+  subtitle: string; 
   description: string;
   image: string; // media url (или '' — плейсхолдер)
   primaryButtonText: string;

@@ -58,6 +58,9 @@ body {
   overflow-x: hidden;
 }
 
+button {
+  cursor: pointer;
+}
 /* Mobile improvements */
 @media (max-width: 640px) {
   html {

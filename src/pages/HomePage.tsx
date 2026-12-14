@@ -51,22 +51,84 @@ function catalogCardFromProduct(p: PublicProductListItem): CatalogCard {
   };
 }
 
+
+/** Градиенты для карточек «Цифры» — циклически по индексу */
+const STAT_COLORS: string[] = [
+  'from-brand-500 to-red-600',
+  'from-blue-500 to-cyan-500',
+  'from-green-500 to-emerald-500',
+  'from-amber-500 to-orange-500',
+];
+function RepCard({ rep }: { rep: { name: string; description: string; phone: string; phone2: string; email: string; website: string; address: string; hours: string } }) {
+  return (
+    <div className="bg-gray-900 rounded-xl p-4 sm:p-6 border border-white/10 hover:border-brand-500/30 hover:shadow-lg hover:shadow-brand-600/10 transition-all duration-300">
+      <h3 className="text-base sm:text-lg font-bold text-white mb-2">{rep.name}</h3>
+      {rep.description && <p className="text-xs sm:text-sm text-gray-400 mb-3 sm:mb-4">{rep.description}</p>}
+      <div className="text-xs sm:text-sm flex flex-col gap-3">
+        {rep.phone && (
+          <div className="flex gap-2 text-gray-300">
+            <Phone size={12} className="sm:hidden text-brand-400 shrink-0" />
+            <Phone size={14} className="hidden sm:block text-brand-400 shrink-0" />
+            <a href={`tel:${rep.phone.replace(/\s/g, '')}`} className="hover:text-brand-400 transition-colors break-all">{rep.phone}</a>
+          </div>
+        )}
+        {rep.phone2 && (
+          <div className="flex gap-2 text-gray-300">
+            <Phone size={12} className="sm:hidden text-brand-400 shrink-0" />
+            <Phone size={14} className="hidden sm:block text-brand-400 shrink-0" />
+            <a href={`tel:${rep.phone2.replace(/\s/g, '')}`} className="hover:text-brand-400 transition-colors break-all">{rep.phone2}</a>
+          </div>
+        )}
+        {rep.email && (
+          <div className="flex gap-2 text-gray-300">
+            <Mail size={12} className="sm:hidden text-brand-400 shrink-0" />
+            <Mail size={14} className="hidden sm:block text-brand-400 shrink-0" />
+            <a href={`mailto:${rep.email}`} className="hover:text-brand-400 transition-colors break-all">{rep.email}</a>
+          </div>
+        )}
+        {rep.website && (
+          <div className="flex gap-2 text-gray-300">
+            <Globe size={12} className="sm:hidden text-brand-400 shrink-0" />
+            <Globe size={14} className="hidden sm:block text-brand-400 shrink-0" />
+            <a href={rep.website} target="_blank" rel="noopener noreferrer" className="hover:text-brand-400 transition-colors break-all">
+              {rep.website.replace(/^https?:\/\//, '').replace(/\/$/, '')}
+            </a>
+          </div>
+        )}
+        {rep.address && (
+          <div className="flex items-start gap-2 text-gray-400 pt-2">
+            <MapPin size={12} className="sm:hidden text-brand-400 shrink-0 mt-0.5" />
+            <MapPin size={14} className="hidden sm:block text-brand-400 shrink-0 mt-0.5" />
+            <span className="text-[10px] sm:text-xs break-words">{rep.address}</span>
+          </div>
+        )}
+        {rep.hours && <div className="text-[10px] sm:text-xs text-gray-500 pt-1">{rep.hours}</div>}
+      </div>
+      {rep.website && (
+        <a href={rep.website} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 mt-3 sm:mt-4 text-xs sm:text-sm text-brand-400 font-medium hover:gap-2 transition-all">
+          Подробнее <ArrowRight size={12} className="sm:hidden" /><ArrowRight size={14} className="hidden sm:block" />
+        </a>
+      )}
+    </div>
+  );
+}
 export default function HomePage() {
+  
   const [openAccordion, setOpenAccordion] = useState<number | null>(0);
   const [activeArea, setActiveArea] = useState<number | null>(null);
   const { home, dealers: apiDealers, products, loading } = useSiteData();
 
   // Все данные — только из API (моки в рендере не участвуют)
   const h = home;
-  const catalogCategories = products.map(catalogCardFromProduct).slice(0, 8);
-  const dealersList = apiDealers.map(dealerFromApi).slice(0, 6);
-
+  const catalogCategories = products.map(catalogCardFromProduct);
+  const dealersList = apiDealers.map(dealerFromApi);
+const reps = h?.dealers.items ?? [];
   return (
     <div>
       {/* Hero — слайды берутся из сохранённой главной страницы (API) */}
       <HeroSection slides={h?.slides} loading={loading && !home} />
 
-      {/* Hero Search Section - скрыт */}
+      {/* Hero Search Section - скрыт */} 
       {/* <HeroSearchSection /> */}
  
       {/* Categories — чёрный фон */}
@@ -172,13 +234,17 @@ export default function HomePage() {
                       : 'bg-white/5 border-white/10 hover:bg-white/10 hover:border-white/20'
                   }`}
                 >
-                  <div className={`w-12 h-12 rounded-xl flex items-center justify-center shrink-0 transition-all duration-300 ${
-                    activeArea === i ? 'bg-brand-500 scale-110' : 'bg-white/10 group-hover:bg-brand-500/30'
-                  }`}>
-                    <div className={`transition-colors duration-300 ${activeArea === i ? 'text-white' : 'text-brand-400'}`}>
-                      <AreaIcon name={item.icon} />
-                    </div>
-                  </div>
+   <div className={`w-12 h-12 rounded-xl flex items-center justify-center shrink-0 transition-all duration-300 overflow-hidden ${
+  activeArea === i ? 'bg-brand-500 scale-110' : 'bg-white/10 group-hover:bg-brand-500/30'
+}`}>
+  {item.iconUrl ? (
+    <img src={resolveApiUrl(item.iconUrl)} alt={item.title} className="w-full h-full object-contain p-1.5" />
+  ) : (
+    <div className={`transition-colors duration-300 ${activeArea === i ? 'text-white' : 'text-brand-400'}`}>
+      <Layers size={20} />
+    </div>
+  )}
+</div>
                   <div className="flex-1">
                     <h3 className={`font-semibold transition-colors mb-1 ${
                       activeArea === i ? 'text-brand-400' : 'text-white group-hover:text-brand-400'
@@ -278,7 +344,6 @@ export default function HomePage() {
 
           <div className="max-w-3xl mx-auto space-y-2 sm:space-y-3">
             {(h?.advantages.items.length ? h.advantages.items : []).map((item, i) => {
-              const AccIcon = ADV_ICONS[item.icon] ?? Shield;
               return (
               <div
                 key={i}
@@ -290,12 +355,15 @@ export default function HomePage() {
                   onClick={() => setOpenAccordion(openAccordion === i ? null : i)}
                   className="w-full flex items-center gap-2 sm:gap-4 p-3 sm:p-5 text-left hover:bg-white/5 transition-colors"
                 >
-                  <div className={`w-10 h-10 sm:w-12 sm:h-12 rounded-xl flex items-center justify-center shrink-0 transition-all duration-300 ${
-                    openAccordion === i ? 'bg-brand-500/30 scale-110' : 'bg-white/5'
-                  }`}>
-                    <AccIcon size={18} className={`sm:hidden transition-colors duration-300 ${openAccordion === i ? 'text-brand-400' : 'text-white/50'}`} />
-                    <AccIcon size={22} className={`hidden sm:block transition-colors duration-300 ${openAccordion === i ? 'text-brand-400' : 'text-white/50'}`} />
-                  </div>
+        <div className={`w-10 h-10 sm:w-12 sm:h-12 rounded-xl flex items-center justify-center shrink-0 transition-all duration-300 overflow-hidden ${
+  openAccordion === i ? 'bg-brand-500/30 scale-110' : 'bg-white/5'
+}`}>
+  {item.iconUrl ? (
+    <img src={resolveApiUrl(item.iconUrl)} alt={item.title} className="w-full h-full object-contain p-1.5" />
+  ) : (
+    <Shield size={22} className={`transition-colors duration-300 ${openAccordion === i ? 'text-brand-400' : 'text-white/50'}`} />
+  )}
+</div>
                   <div className="flex-1 min-w-0">
                     <h3 className="font-semibold text-white text-sm sm:text-base truncate">{item.title}</h3>
                   </div>
@@ -395,51 +463,84 @@ export default function HomePage() {
       </section>
 
       {/* About us with YouTube */}
-      <section className="relative py-12 sm:py-16 lg:py-28 bg-gray-900 overflow-hidden">
-        <div className="absolute inset-0">
-          <div className="absolute top-1/4 right-0 w-96 h-96 bg-brand-600/5 rounded-full blur-3xl" />
-        </div>
-        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="grid lg:grid-cols-2 gap-8 lg:gap-12 items-center">
-            <div>
+{(() => {
+  const a = h?.about;
+  const hasBadge = !!(a?.badge && a.badge.trim());
+  const hasTitle = !!(a?.title && a.title.trim());
+  const hasText1 = !!(a?.text1 && a.text1.trim());
+  const hasText2 = !!(a?.text2 && a.text2.trim());
+  const hasPrimary = !!(a?.primaryButtonText && a.primaryButtonText.trim());
+  const hasSecondary = !!(a?.secondaryButtonText && a.secondaryButtonText.trim());
+  const hasVideo = !!(a?.videoUrl && a.videoUrl.trim());
+
+  // Если в админке ничего не заполнено — секцию не показываем
+  if (!hasBadge && !hasTitle && !hasText1 && !hasText2 && !hasPrimary && !hasSecondary && !hasVideo) {
+    return null;
+  }
+
+  return (
+    <section className="relative py-12 sm:py-16 lg:py-28 bg-gray-900 overflow-hidden">
+      <div className="absolute inset-0">
+        <div className="absolute top-1/4 right-0 w-96 h-96 bg-brand-600/5 rounded-full blur-3xl" />
+      </div>
+      <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="grid lg:grid-cols-2 gap-8 lg:gap-12 items-center">
+          <div>
+            {hasBadge && (
               <div className="inline-flex items-center gap-2 px-3 py-1.5 bg-white/5 border border-white/10 text-brand-400 text-xs sm:text-sm font-medium rounded-full mb-3 sm:mb-4">
                 <Building2 size={14} />
-                О компании
+                {a!.badge}
               </div>
-              <h2 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-white mb-4 sm:mb-6">Изоком Пласт — надёжный партнёр</h2>
+            )}
+            {hasTitle && (
+              <h2 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-white mb-4 sm:mb-6">
+                {a!.title}
+              </h2>
+            )}
+            {hasText1 && (
               <p className="text-sm sm:text-base text-gray-400 mb-3 sm:mb-4 leading-relaxed">
-                Компания «Изоком Пласт» — российский производитель предизолированных стальных труб, фасонных изделий и комплектующих для строительства тепловых сетей.
+                {a!.text1}
               </p>
+            )}
+            {hasText2 && (
               <p className="text-sm sm:text-base text-gray-400 mb-4 sm:mb-6 leading-relaxed">
-                Мы работаем с 2005 года и за это время поставили продукцию для объектов теплоснабжения в более чем 60 регионах России. Наше производство оснащено современным оборудованием и соответствует требованиям ГОСТ 30732-2006.
+                {a!.text2}
               </p>
+            )}
+            {(hasPrimary || hasSecondary) && (
               <div className="flex flex-col sm:flex-row gap-3">
-                <LinkButton
-                  to="/about"
-                  variant="primary"
-                  size="md"
-                  iconRight={<ArrowRight size={16} />}
-                  fullWidth
-                >
-                  Подробнее о компании
-                </LinkButton>
-                <LinkButton
-                  to="/contacts"
-                  variant="outline"
-                  size="md"
-                  fullWidth
-                >
-                  Связаться с нами
-                </LinkButton>
+                {hasPrimary && (
+                  <LinkButton
+                    to={a!.primaryButtonLink || '#'}
+                    variant="primary"
+                    size="md"
+                    iconRight={<ArrowRight size={16} />}
+                    fullWidth
+                  >
+                    {a!.primaryButtonText}
+                  </LinkButton>
+                )}
+                {hasSecondary && (
+                  <LinkButton
+                    to={a!.secondaryButtonLink || '#'}
+                    variant="outline"
+                    size="md"
+                    fullWidth
+                  >
+                    {a!.secondaryButtonText}
+                  </LinkButton>
+                )}
               </div>
-            </div>
+            )}
+          </div>
+          {hasVideo && (
             <div className="relative">
               <div className="aspect-video bg-gray-900 rounded-2xl overflow-hidden shadow-2xl">
                 <iframe
                   width="100%"
                   height="100%"
-                  src="https://www.youtube.com/embed/kDR3dP0Rgfc?si=RBBNHx1I_PXSepnu"
-                  title="Изоком Пласт — видео о компании"
+                  src={a!.videoUrl}
+                  title={a!.videoTitle || undefined}
                   frameBorder="0"
                   allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
                   referrerPolicy="strict-origin-when-cross-origin"
@@ -448,78 +549,71 @@ export default function HomePage() {
                 />
               </div>
             </div>
-          </div>
+          )}
         </div>
-      </section>
+      </div>
+    </section>
+  );
+})()}
 
       {/* Production */}
-      <section className="relative py-12 sm:py-16 lg:py-28 bg-gray-800 overflow-hidden">
-        <div className="absolute inset-0">
-          <div className="absolute bottom-0 left-1/4 w-96 h-96 bg-brand-600/5 rounded-full blur-3xl" />
-        </div>
-        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="grid lg:grid-cols-2 gap-8 lg:gap-12 items-center">
-            <div>
-              <h2 className="text-2xl sm:text-3xl font-bold text-white mb-4 sm:mb-6">Собственное производство</h2>
-              <p className="text-sm sm:text-base text-gray-400 mb-4 sm:mb-6 leading-relaxed">
-                Производственная площадка оснащена современным оборудованием для изоляции труб диаметром от 57 до 1020 мм.
-                Контроль качества на каждом этапе — от подготовки стальной трубы до нанесения защитной оболочки.
-              </p>
-              <div className="space-y-3 sm:space-y-4">
-                {[
-                  'Центрирование трубы перед заливкой ППУ',
-                  'Входной контроль стальных труб и компонентов',
-                  'Лабораторные испытания плотности и теплопроводности',
-                  'Маркировка каждой трубы с паспортом качества',
-                ].map((item, i) => (
-                  <div key={i} className="flex items-start gap-3">
-                    <CheckCircle2 size={18} className="sm:hidden text-green-500 shrink-0 mt-0.5" />
-                    <CheckCircle2 size={20} className="hidden sm:block text-green-500 shrink-0 mt-0.5" />
-                    <span className="text-sm sm:text-base text-gray-300">{item}</span>
-                  </div>
-                ))}
-              </div>
-              <LinkButton
-                to="/about"
-                variant="ghost"
-                size="md"
-                iconRight={<ArrowRight size={16} />}
-                className="mt-6 sm:mt-8 text-gray-300 hover:text-brand-400 text-sm sm:text-base"
-              >
-                Подробнее о производстве
-              </LinkButton>
+    <section className="relative py-12 sm:py-16 lg:py-28 bg-gray-800 overflow-hidden">
+  <div className="absolute inset-0">
+    <div className="absolute bottom-0 left-1/4 w-96 h-96 bg-brand-600/5 rounded-full blur-3xl" />
+  </div>
+  <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+    <div className="grid lg:grid-cols-2 gap-8 lg:gap-12 items-center">
+      <div>
+        <h2 className="text-2xl sm:text-3xl font-bold text-white mb-4 sm:mb-6">
+          {h?.production.title || 'Собственное производство'}
+        </h2>
+        <p className="text-sm sm:text-base text-gray-400 mb-4 sm:mb-6 leading-relaxed">
+          {h?.production.text || 'Производственная площадка оснащена современным оборудованием для изоляции труб диаметром от 57 до 1020 мм. Контроль качества на каждом этапе — от подготовки стальной трубы до нанесения защитной оболочки.'}
+        </p>
+        <div className="space-y-3 sm:space-y-4">
+          {(h?.production.list.length ? h.production.list : [
+            'Центрирование трубы перед заливкой ППУ',
+            'Входной контроль стальных труб и компонентов',
+            'Лабораторные испытания плотности и теплопроводности',
+            'Маркировка каждой трубы с паспортом качества',
+          ]).map((item, i) => (
+            <div key={i} className="flex items-start gap-3">
+              <CheckCircle2 size={18} className="sm:hidden text-green-500 shrink-0 mt-0.5" />
+              <CheckCircle2 size={20} className="hidden sm:block text-green-500 shrink-0 mt-0.5" />
+              <span className="text-sm sm:text-base text-gray-300">{item}</span>
             </div>
-            <div className="bg-gray-900 rounded-2xl p-4 sm:p-6 border border-white/10">
-              <div className="grid grid-cols-2 gap-3 sm:gap-4">
-                <div className="bg-white/5 rounded-xl p-4 sm:p-6 text-center">
-                  <Factory size={24} className="sm:hidden mx-auto text-brand-500 mb-2" />
-                  <Factory size={32} className="hidden sm:block mx-auto text-brand-500 mb-2" />
-                  <div className="text-xl sm:text-2xl font-bold text-white">5000+</div>
-                  <div className="text-xs sm:text-sm text-gray-400">м² производства</div>
-                </div>
-                <div className="bg-white/5 rounded-xl p-4 sm:p-6 text-center">
-                  <ThermometerSun size={24} className="sm:hidden mx-auto text-blue-400 mb-2" />
-                  <ThermometerSun size={32} className="hidden sm:block mx-auto text-blue-400 mb-2" />
-                  <div className="text-xl sm:text-2xl font-bold text-white">50 000</div>
-                  <div className="text-xs sm:text-sm text-gray-400">п.м. в год</div>
-                </div>
-                <div className="bg-white/5 rounded-xl p-4 sm:p-6 text-center">
-                  <Award size={24} className="sm:hidden mx-auto text-green-400 mb-2" />
-                  <Award size={32} className="hidden sm:block mx-auto text-green-400 mb-2" />
-                  <div className="text-xl sm:text-2xl font-bold text-white">18</div>
-                  <div className="text-xs sm:text-sm text-gray-400">лет на рынке</div>
-                </div>
-                <div className="bg-white/5 rounded-xl p-4 sm:p-6 text-center">
-                  <Truck size={24} className="sm:hidden mx-auto text-amber-400 mb-2" />
-                  <Truck size={32} className="hidden sm:block mx-auto text-amber-400 mb-2" />
-                  <div className="text-xl sm:text-2xl font-bold text-white">60+</div>
-                  <div className="text-xs sm:text-sm text-gray-400">регионов доставки</div>
-                </div>
-              </div>
-            </div>
-          </div>
+          ))}
         </div>
-      </section>
+        <LinkButton
+          to={h?.production.linkUrl || '/about'}
+          variant="ghost"
+          size="md"
+          iconRight={<ArrowRight size={16} />}
+          className="mt-6 sm:mt-8 text-gray-300 hover:text-brand-400 text-sm sm:text-base"
+        >
+          {h?.production.linkText || 'Подробнее о производстве'}
+        </LinkButton>
+      </div>
+      <div className="bg-gray-900 rounded-2xl p-4 sm:p-6 border border-white/10">
+        <div className="grid grid-cols-2 gap-3 sm:gap-4">
+       {(h?.production.tiles.length ? h.production.tiles : []).map((tile, i) => (
+  <div key={i} className="bg-white/5 rounded-xl p-4 sm:p-6 text-center">
+    {tile.iconUrl ? (
+      <img src={resolveApiUrl(tile.iconUrl)} alt={tile.label} className="w-8 h-8 sm:w-10 sm:h-10 mx-auto mb-2 object-contain" />
+    ) : (
+      <Factory size={32} className="mx-auto text-brand-500 mb-2" />
+    )}
+    <div className="text-xl sm:text-2xl font-bold text-white">
+      {tile.value}{tile.unit ? <span className="text-sm text-gray-400 ml-1">{tile.unit}</span> : null}
+    </div>
+    <div className="text-xs sm:text-sm text-gray-400">{tile.label}</div>
+  </div>
+))}
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
 
       {/* АПТС — член ассоциации */}
       <section className="relative py-12 sm:py-16 bg-gray-900 border-t border-white/5">
@@ -552,12 +646,23 @@ export default function HomePage() {
               <div className="flex justify-center lg:justify-end">
                 <div className="w-40 h-40 sm:w-48 sm:h-48 bg-gray-900 rounded-2xl shadow-lg flex items-center justify-center border border-white/10">
                   <div className="text-center">
-                    <div className="w-16 h-16 sm:w-20 sm:h-20 mx-auto mb-2 sm:mb-3 bg-brand-500/20 rounded-full flex items-center justify-center">
-                      <Award size={24} className="sm:hidden text-brand-400" />
-                      <Award size={32} className="hidden sm:block text-brand-400" />
-                    </div>
-                    <div className="text-xs sm:text-sm font-semibold text-white">АПТС</div>
-                    <div className="text-[10px] sm:text-xs text-gray-400">Ассоциация производителей<br/>трубопроводных систем</div>
+       {h?.apts.logoUrl || h?.apts.logoId ? (
+  <img
+    src={h.apts.logoUrl || resolveApiUrl(`/media/${h.apts.logoId}`)}
+    alt={h?.apts.logoCaption || 'АПТС'}
+    className="w-20 h-20 sm:w-24 sm:h-24 mx-auto mb-2 sm:mb-3 object-contain"
+  />
+) : (
+  <div className="w-16 h-16 sm:w-20 sm:h-20 mx-auto mb-2 sm:mb-3 bg-brand-500/20 rounded-full flex items-center justify-center">
+    <Award size={24} className="sm:hidden text-brand-400" />
+    <Award size={32} className="hidden sm:block text-brand-400" />
+  </div>
+)}
+<div className="text-xs sm:text-sm font-semibold text-white">{h?.apts.title ? 'АПТС' : 'АПТС'}</div>
+<div className="text-[10px] sm:text-xs text-gray-400 whitespace-pre-line">
+  {h?.apts.logoCaption || 'Ассоциация производителей\nтрубопроводных систем'}
+</div>
+
                   </div>
                 </div>
               </div>
@@ -574,18 +679,18 @@ export default function HomePage() {
         <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center mb-8 sm:mb-12">
             <div className="inline-flex items-center gap-2 px-3 py-1.5 bg-white/5 border border-white/10 text-brand-400 text-xs sm:text-sm font-medium rounded-full mb-3 sm:mb-4">
-              <Globe size={14} />
-              География
+                <Globe size={14} />
+  {h?.dealers.badge }
             </div>
-            <h2 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-white mb-2 sm:mb-3">Наши представительства</h2>
-            <p className="text-sm sm:text-base text-gray-400 max-w-2xl mx-auto px-4">Официальные представители завода на территории Российской Федерации</p>
+            <h2 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-white mb-2 sm:mb-3">{h?.dealers.title}</h2>
+            <p className="text-sm sm:text-base text-gray-400 max-w-2xl mx-auto px-4">{h?.dealers.subtitle }</p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
-            {dealersList.map((dealer, i) => (
-              <DealerCard key={i} dealer={dealer} />
-            ))}
-          </div>
+    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
+  {reps.map((rep, i) => (
+    <RepCard key={i} rep={rep} />
+  ))}
+</div>
         </div>
       </section>
 
@@ -677,20 +782,21 @@ export default function HomePage() {
               </div>
 
               {/* Right side - Form */}
-              <div className="relative">
-                {/* Glow effect behind form */}
-                <div className="absolute -inset-4 bg-gradient-to-r from-brand-600/20 via-brand-500/10 to-brand-600/20 rounded-3xl blur-2xl" />
-                
-                <div className="relative bg-gray-800 rounded-2xl p-5 sm:p-6 lg:p-8 border border-white/10 shadow-xl">
-                  <div className="flex items-center gap-2 mb-4 sm:mb-6">
-                    <div className="w-8 h-8 bg-brand-500/20 rounded-lg flex items-center justify-center">
-                      <FileText size={16} className="text-brand-400" />
-                    </div>
-                    <h3 className="text-lg sm:text-xl font-bold text-white">Форма заявки</h3>
-                  </div>
-                  <RequestForm compact />
-                </div>
-              </div>
+     {/* Right side - Form */}
+<div className="relative">
+  {/* Glow effect behind form */}
+  <div className="absolute -inset-4 bg-gradient-to-r from-brand-600/20 via-brand-500/10 to-brand-600/20 rounded-3xl blur-2xl pointer-events-none" />
+
+  <div className=" bg-gray-800 rounded-2xl p-5 sm:p-6 lg:p-8 border border-white/10 shadow-xl">
+    <div className="flex items-center gap-2 mb-4 sm:mb-6">
+      <div className="w-8 h-8 bg-brand-500/20 rounded-lg flex items-center justify-center">
+        <FileText size={16} className="text-brand-400" />
+      </div>
+      <h3 className="text-lg sm:text-xl font-bold text-white">Форма заявки</h3>
+    </div>
+    <RequestForm compact />
+  </div>
+</div>
             </div>
           </div>
         </div>
@@ -752,7 +858,25 @@ function InfrastructureIcon() {
     </svg>
   );
 }
-
+/** Иконка отрасли по названию из админки (item.icon) */
+function AreaIcon({ name }: { name: string }) {
+  switch (name) {
+    case 'heat-network':
+      return <HeatNetworkIcon />;
+    case 'industry':
+      return <IndustryIcon />;
+    case 'oil':
+      return <OilIcon />;
+    case 'housing':
+      return <HousingIcon />;
+    case 'energy':
+      return <EnergyIcon />;
+    case 'infrastructure':
+      return <InfrastructureIcon />;
+    default:
+      return <HeatNetworkIcon />;
+  }
+}
 function CategoryIcon({ type }: { type: string }) {
   switch (type) {
     case 'pipe':

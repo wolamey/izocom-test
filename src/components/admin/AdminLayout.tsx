@@ -168,9 +168,8 @@ export default function AdminLayout() {
       >
         <div className="h-14 flex items-center justify-between px-4 border-b border-white/10">
           <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-lg bg-brand-600 flex items-center justify-center text-white font-bold text-sm">
-              ИП
-            </div>
+  <img src="/logo.png" className='w-[70px] ' alt="" />
+     
             <div className="leading-tight">
               <p className="font-bold text-sm">Изоком Пласт</p>
               <p className="text-[11px] text-gray-500">Панель управления</p>
