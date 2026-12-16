@@ -78,7 +78,7 @@ export default function EnergyEfficiencyPage() {
                 Наша продукция соответствует требованиям EN 253:2019 и EN 448:2019, что гарантирует высочайшее качество и энергоэффективность
               </p>
             </div>
-            
+             
             <div className="grid grid-cols-2 gap-4">
               <div className="bg-white/5 backdrop-blur-sm border border-white/10 rounded-2xl p-6 text-center hover:border-brand-500/30 transition-all duration-300">
                 <Award size={32} className="mx-auto text-brand-500 mb-3" />

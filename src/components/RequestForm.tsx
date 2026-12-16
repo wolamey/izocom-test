@@ -1,192 +1,203 @@
-import { useState, useEffect } from 'react';
-import { Send, Paperclip, CheckCircle, AlertCircle } from 'lucide-react';
-import { Button } from './ui/Button';
+import { useState } from 'react';
+import {
+  apiSubmitContactForm,
+  apiSubmitQuoteForm,
+  apiSubmitConsultationForm,
+  apiSubmitQuoteWithAttachment,
+  ApiError,
+} from '../lib/api';
+import type { FormSubmitResult } from '../lib/api';
+
+export type RequestFormType = 'quote' | 'contact' | 'consultation';
 
 interface RequestFormProps {
-  productName?: string;
   compact?: boolean;
+  formType?: RequestFormType;
+  /** URL страницы, с которой отправляется форма (source_url) */
+  sourceUrl?: string;
+  /** Версия согласия (consent_version) */
+  consentVersion?: string;
+  /** Контекст/product — для quote */
+  product?: string;
+  context?: string;
+  /** Показывать поле вложения (только для quote) */
+  withAttachment?: boolean;
+  /** Колбэк после успешной отправки */
+  onSuccess?: (res: FormSubmitResult) => void;
 }
 
-export default function RequestForm({ productName, compact = false }: RequestFormProps) {
-  const [form, setForm] = useState({
-    name: '',
-    phone: '',
-    email: '',
-    company: '',
-    product: productName || '',
-    message: '',
-    consent: false,
-  });
-  const [status, setStatus] = useState<'idle' | 'sending' | 'success' | 'error'>('idle');
-  const [errors, setErrors] = useState<Record<string, string>>({});
+export default function RequestForm({
+  compact = false,
+  formType = 'quote',
+  sourceUrl,
+  consentVersion = '1.0',
+  product,
+  context,
+  withAttachment = false,
+  onSuccess,
+}: RequestFormProps) {
+  const [name, setName] = useState('');
+  const [phone, setPhone] = useState('');
+  const [email, setEmail] = useState('');
+  const [company, setCompany] = useState('');
+  const [message, setMessage] = useState('');
+  const [question, setQuestion] = useState('');
+  const [consent, setConsent] = useState(false);
+  const [attachment, setAttachment] = useState<File | null>(null);
 
-  useEffect(() => {
-    if (productName) {
-      setForm(f => ({ ...f, product: productName }));
-    }
-  }, [productName]);
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState('');
+  const [done, setDone] = useState(false);
 
-  const validate = () => {
-    const errs: Record<string, string> = {};
-    if (!form.name.trim()) errs.name = 'Укажите имя';
-    if (!form.phone.trim() && !form.email.trim()) errs.phone = 'Укажите телефон или email';
-    if (!form.consent) errs.consent = 'Необходимо согласие';
-    return errs;
-  };
-
-  const handleSubmit = (e: React.FormEvent) => {
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const errs = validate();
-    setErrors(errs);
-    if (Object.keys(errs).length > 0) return;
+    setError('');
+    if (!name.trim()) { setError('Укажите имя'); return; }
+    if (!consent) { setError('Необходимо согласие на обработку персональных данных'); return; }
+    if (formType === 'consultation' && !question.trim()) { setError('Укажите вопрос'); return; }
+    if (formType === 'quote' && !message.trim() && !attachment) { setError('Опишите задачу или приложите файл'); return; }
 
-    setStatus('sending');
-    setTimeout(() => {
-      setStatus('success');
-      setForm({ name: '', phone: '', email: '', company: '', product: productName || '', message: '', consent: false });
-    }, 1500);
-  };
+    setSending(true);
+    try {
+      const src = sourceUrl ?? (typeof window !== 'undefined' ? window.location.href : '');
+      const base = {
+        name: name.trim(),
+        consent: true,
+        consent_version: consentVersion,
+        source_url: src,
+        phone: phone.trim() || undefined,
+        email: email.trim() || undefined,
+      };
 
-  const handleChange = (field: string, value: string | boolean) => {
-    setForm(f => ({ ...f, [field]: value }));
-    if (errors[field]) {
-      setErrors(e => { const n = { ...e }; delete n[field]; return n; });
+      let res: FormSubmitResult;
+      if (formType === 'contact') {
+        res = await apiSubmitContactForm({ ...base, message: message.trim() || undefined });
+      } else if (formType === 'consultation') {
+        res = await apiSubmitConsultationForm({ ...base, question: question.trim() });
+      } else {
+        const quotePayload = {
+          ...base,
+          company: company.trim() || undefined,
+          message: message.trim() || undefined,
+          product: product?.trim() || undefined,
+          context: context?.trim() || undefined,
+        };
+        if (withAttachment && attachment) {
+          res = await apiSubmitQuoteWithAttachment(quotePayload, attachment);
+        } else {
+          res = await apiSubmitQuoteForm(quotePayload);
+        }
+      }
+
+      setDone(true);
+      onSuccess?.(res);
+      // сброс
+      setName(''); setPhone(''); setEmail(''); setCompany(''); setMessage(''); setQuestion('');
+      setConsent(false); setAttachment(null);
+    } catch (e) {
+      if (e instanceof ApiError) {
+        if (e.status === 422) setError('Проверьте заполнение полей: ' + e.message);
+        else if (e.status === 429) setError('Слишком много попыток. Попробуйте позже.');
+        else setError(e.message);
+      } else {
+        setError(e instanceof Error ? e.message : 'Не удалось отправить форму');
+      }
+    } finally {
+      setSending(false);
     }
   };
 
-  if (status === 'success') {
+  if (done) {
     return (
-      <div className="bg-green-500/10 border border-green-500/20 rounded-xl p-8 text-center">
-        <CheckCircle size={48} className="mx-auto text-green-400 mb-4" />
-        <h3 className="text-lg font-semibold text-white mb-2">Запрос отправлен</h3>
-        <p className="text-gray-400 text-sm mb-4">Мы свяжемся с вами в ближайшее время.</p>
-        <button
-          onClick={() => setStatus('idle')}
-          className="text-brand-400 text-sm font-medium hover:underline"
-        >
-          Отправить ещё один запрос
-        </button>
+      <div className="bg-green-500/10 border border-green-500/30 rounded-xl p-4 text-sm text-green-300">
+        Спасибо! Заявка отправлена. Мы свяжемся с вами в течение рабочего дня.
       </div>
     );
   }
 
   return (
-    <form onSubmit={handleSubmit} className={compact ? ' h-full flex flex-col justify-between' : 'space-y-5'}>
-      {!compact && (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div>
-            <label className="block text-sm font-medium text-gray-300 mb-1.5">
-              Ваше имя <span className="text-brand-400">*</span>
-            </label>
-            <input
-              type="text"
-              value={form.name}
-              onChange={e => handleChange('name', e.target.value)}
-              className={`w-full px-4 py-2.5 border rounded-lg text-sm text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-transparent ${errors.name ? 'border-red-500/50 bg-red-500/10' : 'border-white/10 bg-white/5'}`}
-              placeholder="Иван Иванов"
-            />
-            {errors.name && <p className="text-red-400 text-xs mt-1">{errors.name}</p>}
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-gray-300 mb-1.5">
-              Телефон <span className="text-brand-400">*</span>
-            </label>
-            <input
-              type="tel"
-              value={form.phone}
-              onChange={e => handleChange('phone', e.target.value)}
-              className={`w-full px-4 py-2.5 border rounded-lg text-sm text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-transparent ${errors.phone ? 'border-red-500/50 bg-red-500/10' : 'border-white/10 bg-white/5'}`}
-              placeholder="+7 (___) ___-__-__"
-            />
-            {errors.phone && <p className="text-red-500 text-xs mt-1">{errors.phone}</p>}
-          </div>
-        </div>
-      )}
-
-      {(compact || !compact) && (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1.5">Email</label>
-            <input
-              type="email"
-              value={form.email}
-              onChange={e => handleChange('email', e.target.value)}
-              className="w-full px-4 py-2.5 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-transparent"
-              placeholder="email@company.ru"
-            />
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1.5">Организация</label>
-            <input
-              type="text"
-              value={form.company}
-              onChange={e => handleChange('company', e.target.value)}
-              className="w-full px-4 py-2.5 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-transparent"
-              placeholder="ООО «Компания»"
-            />
-          </div>
-        </div>
-      )}
-
-      {!compact && (
-        <>
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1.5">Продукция</label>
-            <input
-              type="text"
-              value={form.product}
-              onChange={e => handleChange('product', e.target.value)}
-              className="w-full px-4 py-2.5 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-transparent"
-              placeholder="Например: Труба 108×4 в ППУ-ПЭ"
-            />
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1.5">Описание задачи</label>
-            <textarea
-              value={form.message}
-              onChange={e => handleChange('message', e.target.value)}
-              rows={4}
-              className="w-full px-4 py-2.5 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-transparent resize-none"
-              placeholder="Опишите вашу задачу, укажите объёмы, сроки..."
-            />
-          </div>
-          <div className="flex items-center gap-2">
-            <Paperclip size={16} className="text-gray-400" />
-            <span className="text-sm text-gray-500">Прикрепите спецификацию (до 10 МБ)</span>
-          </div>
-        </>
-      )}
-
-      <div>
-        <label className="flex items-start gap-2 my-3 cursor-pointer">
-          <input
-            type="checkbox"
-            checked={form.consent}
-            onChange={e => handleChange('consent', e.target.checked)}
-            className="mt-0.5 w-4 h-4 rounded border-gray-300 text-brand-600 focus:ring-brand-500"
-          />
-          <span className="text-xs text-gray-500">
-            Я согласен на обработку персональных данных в соответствии с{' '}
-            <a href="#" className="text-brand-600 hover:underline">политикой конфиденциальности</a>
-          </span>
-        </label>
-        {errors.consent && (
-          <p className="text-red-500 text-xs mt-1 flex items-center gap-1">
-            <AlertCircle size={12} /> {errors.consent}
-          </p>
-        )}
+    <form onSubmit={submit} className={compact ? 'space-y-3' : 'space-y-4'}>
+      <input
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+        placeholder="Ваше имя *"
+        className="w-full bg-gray-900 border border-white/10 rounded-lg px-3 py-2 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-brand-500/50"
+      />
+      <div className="grid sm:grid-cols-2 gap-3">
+        <input
+          value={phone}
+          onChange={(e) => setPhone(e.target.value)}
+          placeholder="Телефон"
+          className="w-full bg-gray-900 border border-white/10 rounded-lg px-3 py-2 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-brand-500/50"
+        />
+        <input
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          type="email"
+          placeholder="Email"
+          className="w-full bg-gray-900 border border-white/10 rounded-lg px-3 py-2 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-brand-500/50"
+        />
       </div>
 
-      <Button
+      {formType === 'quote' && (
+        <input
+          value={company}
+          onChange={(e) => setCompany(e.target.value)}
+          placeholder="Компания"
+          className="w-full bg-gray-900 border border-white/10 rounded-lg px-3 py-2 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-brand-500/50"
+        />
+      )}
+
+      {formType === 'consultation' ? (
+        <textarea
+          value={question}
+          onChange={(e) => setQuestion(e.target.value)}
+          placeholder="Ваш вопрос *"
+          rows={3}
+          className="w-full bg-gray-900 border border-white/10 rounded-lg px-3 py-2 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-brand-500/50"
+        />
+      ) : (
+        <textarea
+          value={message}
+          onChange={(e) => setMessage(e.target.value)}
+          placeholder={formType === 'quote' ? 'Опишите задачу / спецификацию' : 'Сообщение'}
+          rows={3}
+          className="w-full bg-gray-900 border border-white/10 rounded-lg px-3 py-2 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-brand-500/50"
+        />
+      )}
+
+      {formType === 'quote' && withAttachment && (
+        <div>
+          <input
+            type="file"
+            onChange={(e) => setAttachment(e.target.files?.[0] ?? null)}
+            className="block w-full text-xs text-gray-400 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:bg-white/10 file:text-white hover:file:bg-white/20"
+          />
+          {attachment && <p className="text-[11px] text-gray-500 mt-1">{attachment.name}</p>}
+        </div>
+      )}
+
+      <label className="flex items-start gap-2 text-xs text-gray-400">
+        <input
+          type="checkbox"
+          checked={consent}
+          onChange={(e) => setConsent(e.target.checked)}
+          className="mt-0.5 accent-brand-500"
+        />
+        <span>
+          Я согласен на обработку персональных данных и принимаю политику конфиденциальности.
+        </span>
+      </label>
+
+      {error && <p className="text-xs text-red-400">{error}</p>}
+
+      <button
         type="submit"
-        disabled={status === 'sending'}
-        variant="primary"
-        size={compact ? 'md' : 'lg'}
-        fullWidth={compact}
-        icon={status === 'sending' ? <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" /> : <Send size={16} />}
+        disabled={sending}
+        className="w-full bg-brand-600 hover:bg-brand-700 disabled:opacity-60 text-white text-sm font-semibold rounded-lg px-5 py-3 transition-colors"
       >
-        {status === 'sending' ? 'Отправка...' : 'Отправить запрос'}
-      </Button>
+        {sending ? 'Отправка…' : 'Отправить заявку'}
+      </button>
     </form>
   );
 }

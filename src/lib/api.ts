@@ -14,7 +14,7 @@ export interface TokenResponse {
   access_token: string;
   token_type: string; // "bearer"
 }
-
+ 
 export interface CurrentUser {
   id: string;
   email: string;
@@ -57,6 +57,89 @@ export class ApiError extends Error {
 
 // ---------- Хранилище токенов ----------
 
+export interface FormSubmitResult {
+  id: string;
+  status: string;
+}
+
+export interface ContactFormPayload {
+  name: string;
+  consent: boolean;
+  consent_version: string;
+  source_url: string;
+  phone?: string;
+  message?: string;
+  email?: string;
+}
+
+export interface QuoteFormPayload {
+  name: string;
+  consent: boolean;
+  consent_version: string;
+  source_url: string;
+  company?: string;
+  message?: string;
+  phone?: string;
+  email?: string;
+  product?: string;
+  context?: string;
+}
+
+export interface ConsultationFormPayload {
+  name: string;
+  consent: boolean;
+  consent_version: string;
+  source_url: string;
+  phone?: string;
+  email?: string;
+  question?: string;
+}
+
+/** Убирает пустые строки/undefined из payload (бэкенд не любит пустые поля, если они optional) */
+function compact<T extends Record<string, unknown>>(obj: T): Partial<T> {
+  const out: Record<string, unknown> = {};
+  Object.entries(obj).forEach(([k, v]) => {
+    if (v === undefined || v === null) return;
+    if (typeof v === 'string' && !v.trim()) return;
+    out[k] = v;
+  });
+  return out as Partial<T>;
+}
+
+export async function apiSubmitContactForm(payload: ContactFormPayload): Promise<FormSubmitResult> {
+  return apiRequest<FormSubmitResult>('/api/v1/public/forms/contact', {
+    method: 'POST',
+    body: compact(payload),
+  });
+}
+
+export async function apiSubmitQuoteForm(payload: QuoteFormPayload): Promise<FormSubmitResult> {
+  return apiRequest<FormSubmitResult>('/api/v1/public/forms/quote', {
+    method: 'POST',
+    body: compact(payload),
+  });
+}
+
+export async function apiSubmitConsultationForm(payload: ConsultationFormPayload): Promise<FormSubmitResult> {
+  return apiRequest<FormSubmitResult>('/api/v1/public/forms/consultation', {
+    method: 'POST',
+    body: compact(payload),
+  });
+}
+
+/** Quote с вложением: multipart/form-data, поле data — JSON-строка QuoteFormPayload, attachment — файл */
+export async function apiSubmitQuoteWithAttachment(
+  payload: QuoteFormPayload,
+  file: File,
+): Promise<FormSubmitResult> {
+  const fd = new FormData();
+  fd.append('data', JSON.stringify(compact(payload)));
+  fd.append('attachment', file);
+  return apiRequest<FormSubmitResult>('/api/v1/public/forms/quote/attachment', {
+    method: 'POST',
+    body: fd,
+  });
+}
 const STORAGE_KEY = 'izocom_auth';
 
 interface StoredAuth {
@@ -73,7 +156,7 @@ function readStorage(): StoredAuth {
   } catch {
     return { accessToken: null, refreshToken: null };
   }
-}
+} 
 
 function writeStorage(next: StoredAuth): void {
   try {
@@ -174,7 +257,7 @@ async function tryRefresh(): Promise<boolean> {
     refreshPromise = (async () => {
       try {
         const tokens = await apiRefresh();
-        setTokens(tokens.access_token, getRefreshToken());
+setTokens(tokens.access_token, null);
         return true;
       } catch {
         return false;
@@ -224,7 +307,9 @@ export async function apiLogin(email: string, password: string): Promise<TokenRe
     method: 'POST',
     body: { email, password },
   });
-  setTokens(tokens.access_token, getRefreshToken());
+  // refresh-токен приходит в httpOnly-cookie (credentials: 'include' уже в rawRequest),
+  // в JS его не храним — только access.
+  setTokens(tokens.access_token, null);
   return tokens;
 }
 

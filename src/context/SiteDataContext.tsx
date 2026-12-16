@@ -8,21 +8,24 @@ import {
   apiCategories,
   apiDealers,
   apiNews,
+  apiProducts,
   apiPublicPage,
   apiSite,
 } from '../lib/api';
 import type { PublicCategory, PublicDealer, PublicNewsItem, PublicProductListItem, SiteRead } from '../lib/api';
-import { apiProducts } from '../lib/api';
-import { HOME_PAGE_SLUG } from '../lib/homePage';
+
+import { HOME_PAGE_SLUG, toRenderable } from '../lib/homePage';
 import type { RenderableHome } from '../lib/homePage';
-import { toRenderable } from '../lib/homePage';
+import { ABOUT_PAGE_SLUG, aboutPageFromApi } from '../lib/aboutPage';
+import type { AboutPageModel } from '../lib/aboutPage';
 
 interface SiteDataContextValue {
   loading: boolean;
-  /** ошибка загрузки (string) или null */
   error: string | null;
   site: SiteRead | null;
   home: RenderableHome | null;
+  /** Модель страницы «О компании» (null — не опубликована/не создана) */
+  about: AboutPageModel | null;
   categories: PublicCategory[];
   dealers: PublicDealer[];
   news: PublicNewsItem[];
@@ -38,6 +41,7 @@ export function SiteDataProvider({ children }: { children: ReactNode }) {
   const [error, setError] = useState<string | null>(null);
   const [site, setSite] = useState<SiteRead | null>(null);
   const [home, setHome] = useState<RenderableHome | null>(null);
+  const [about, setAbout] = useState<AboutPageModel | null>(null);
   const [categories, setCategories] = useState<PublicCategory[]>([]);
   const [dealers, setDealers] = useState<PublicDealer[]>([]);
   const [news, setNews] = useState<PublicNewsItem[]>([]);
@@ -55,6 +59,7 @@ export function SiteDataProvider({ children }: { children: ReactNode }) {
       const results = await Promise.allSettled([
         apiSite(),
         apiPublicPage(HOME_PAGE_SLUG),
+        apiPublicPage(ABOUT_PAGE_SLUG),
         apiCategories(),
         apiDealers(),
         apiNews({ page: 1, limit: 10 }),
@@ -63,9 +68,10 @@ export function SiteDataProvider({ children }: { children: ReactNode }) {
 
       if (cancelled) return;
 
-      const [rSite, rHome, rCats, rDealers, rNews, rProducts] = results;
+      const [rSite, rHome, rAbout, rCats, rDealers, rNews, rProducts] = results;
       if (rSite.status === 'fulfilled') setSite(rSite.value);
       if (rHome.status === 'fulfilled') setHome(toRenderable(rHome.value));
+      if (rAbout.status === 'fulfilled') setAbout(aboutPageFromApi(rAbout.value));
       if (rCats.status === 'fulfilled') setCategories(rCats.value);
       if (rDealers.status === 'fulfilled') setDealers(rDealers.value);
       if (rNews.status === 'fulfilled') setNews(rNews.value.data);
@@ -94,6 +100,7 @@ export function SiteDataProvider({ children }: { children: ReactNode }) {
         error,
         site,
         home,
+        about,
         categories,
         dealers,
         news,

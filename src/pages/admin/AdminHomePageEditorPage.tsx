@@ -12,6 +12,7 @@ import { emptyHomePage } from '../../lib/homePage';
 import type { HomePageModel } from '../../lib/homePage';
 import { loadHomeModel, saveHomeModel } from '../../lib/homePageService';
 import { ApiError } from '../../lib/api';
+import { Link } from 'react-router-dom';
 
 type SaveState = 'idle' | 'saving' | 'saved' | 'error';
 
@@ -209,6 +210,7 @@ const updateDealer = (i: number, p: Partial<HomePageModel['dealers']['items'][nu
         <div>
           <p className="text-xs uppercase tracking-wider text-brand-400 font-semibold mb-1">Страницы</p>
           <h1 className="text-2xl font-bold text-white">Редактор главной страницы</h1>
+   
           <div className="flex items-center gap-2 mt-2 flex-wrap">
             <span className={`px-2 py-0.5 border rounded-full text-[11px] font-medium ${statusBadge.cls}`}>{statusBadge.text}</span>
             {dirty && <span className="text-[11px] text-yellow-400">● есть несохранённые изменения</span>}
@@ -216,6 +218,12 @@ const updateDealer = (i: number, p: Partial<HomePageModel['dealers']['items'][nu
         </div>
         <div className="shrink-0 flex flex-col items-end gap-2">
           <div className="flex gap-2">
+                       <Link
+                      to="/"
+                      className="shrink-0 bg-white/5 hover:bg-white/10 border border-white/10 text-white text-sm font-medium rounded-lg px-4 py-2.5 transition-colors"
+                    >
+                      Перейти на главную →
+                    </Link>
             <button
               onClick={() => void doSave(true)}
               disabled={saveState === 'saving'}

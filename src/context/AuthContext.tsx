@@ -11,6 +11,7 @@ import {
   apiLogin,
   apiLogout,
   apiMe,
+  apiRefresh,
   getAccessToken,
   setTokens,
   subscribeAuth,
@@ -30,46 +31,32 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<CurrentUser | null>(null);
-  const [status, setStatus] = useState<AuthStatus>(() =>
-    getAccessToken() ? 'checking' : 'unauthenticated',
-  );
+const [status, setStatus] = useState<AuthStatus>('checking');
   const navigate = useNavigate();
 
   // Проверка/восстановление сессии при старте приложения
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      if (!getAccessToken()) {
-        // Попробуем восстановить сессию по refresh-cookie (если бэкенд так раздает токены)
-        try {
-          const me = await apiMe();
-          if (!cancelled) {
-            setUser(me);
-            setStatus('authenticated');
-          }
-        } catch {
-          if (!cancelled) setStatus('unauthenticated');
-        }
-        return;
+useEffect(() => {
+  let cancelled = false;
+  (async () => {
+    // Проверяем сессию через /auth/me с текущим access (из localStorage).
+    // Если access протух — apiRequest сам вызовет tryRefresh (POST /auth/refresh
+    // с credentials: 'include', refresh-токен в httpOnly-cookie).
+    // Если refresh не удался — apiRequest очистит токены и бросит 401.
+    try {
+      const me = await apiMe();
+      if (!cancelled) {
+        setUser(me);
+        setStatus('authenticated');
       }
-      try {
-        const me = await apiMe(); // при 401 внутри будет рефреш
-        if (!cancelled) {
-          setUser(me);
-          setStatus('authenticated');
-        }
-      } catch {
-        if (!cancelled) {
-          setUser(null);
-          setStatus('unauthenticated');
-        }
+    } catch {
+      if (!cancelled) {
+        setUser(null);
+        setStatus('unauthenticated');
       }
-    })();
-    return () => {
-      cancelled = true;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    }
+  })();
+  return () => { cancelled = true; };
+}, []);
 
   // Если токены очистились где-то внутри API-клиента (просрок сессии при запросе) —
   // синхронизируем состояние и уводим пользователя на страницу входа.

@@ -107,7 +107,7 @@ export function ImageField({
       <div className="flex items-center gap-3">
         <div className="w-20 h-14 shrink-0 rounded-lg border border-dashed border-white/20 bg-gray-900 flex items-center justify-center overflow-hidden">
           {previewUrl ? (
-            <img src={previewUrl} alt="" className="w-full h-full object-cover" />
+           <img src={resolveApiUrl(previewUrl)} alt="" className="w-full h-full object-cover" />
           ) : (
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" className="text-gray-600">
               <rect x="3" y="3" width="18" height="18" rx="2" />
@@ -138,14 +138,7 @@ export function ImageField({
           {value && (
             <p className="mt-1 text-[11px] text-gray-500 truncate">
               media_id: {value}
-              {previewUrl && (
-                <>
-                  {' · '}
-                  <a href={previewUrl} target="_blank" rel="noreferrer" className="text-brand-400 hover:underline">
-                    открыть
-                  </a>
-                </>
-              )}
+             
             </p>
           )}
           {error && <p className="mt-1 text-[11px] text-red-400">{error}</p>}
