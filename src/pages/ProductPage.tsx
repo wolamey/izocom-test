@@ -258,7 +258,7 @@ export default function ProductPage() {
                 </div>
               </div>
               <div className="bg-white/5 rounded-xl p-4 sm:p-6 border border-white/10">
-                <RequestForm productName={product.name} compact />
+                <RequestForm product={product.name} compact />
               </div>
             </div>
           </div>

@@ -96,8 +96,8 @@ export interface ConsultationFormPayload {
 }
 
 /** Убирает пустые строки/undefined из payload (бэкенд не любит пустые поля, если они optional) */
-function compact<T extends Record<string, unknown>>(obj: T): Partial<T> {
-  const out: Record<string, unknown> = {};
+function compact<T extends object>(obj: T): Partial<T> {
+    const out: Record<string, unknown> = {};
   Object.entries(obj).forEach(([k, v]) => {
     if (v === undefined || v === null) return;
     if (typeof v === 'string' && !v.trim()) return;
