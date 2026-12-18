@@ -487,12 +487,12 @@ putPackedExtra(payload, ['heading'], ex);      push(true, 'features', payload);
     const t = m.techSection;
     const hasContent = t.articleSlug.trim() || t.title.trim() || t.paragraphs.some((p) => p.trim());
     if (hasContent) {
+            const items: Dict[] = t.paragraphs.filter((p) => p.trim()).map((p) => ({ title: '-', text: p }));
+      if (!items.length) items.push({ title: '-', text: '-' });
       const payload: Dict = {
         heading: t.title.trim() || '-',
-        items: t.paragraphs.filter((p) => p.trim()).map((p) => ({ title: '-', text: p })),
+        items,
       };
-      // features требует min_length:1 для items
-      if (!payload.items.length) payload.items = [{ title: '-', text: '-' }];
       const ex = nonEmptyExtra({
         variant: 'energy-tech',
         article_slug: t.articleSlug.trim(),
@@ -509,17 +509,18 @@ putPackedExtra(payload, ['heading'], ex);      push(true, 'features', payload);
   {
     const cards = m.newsCards.filter((n) => n.title.trim() || n.imageId);
     if (m.newsTitle.trim() || m.newsSubtitle.trim() || cards.length) {
+      const items: Dict[] = cards.map((n) => ({
+        title: n.title || '-',
+        image_id: isRealUuid(n.imageId) ? n.imageId : undefined,
+        image_url: n.imageUrl || (isRealUuid(n.imageId) ? mediaFallbackUrl(n.imageId) : undefined),
+        date: n.date || undefined,
+        link: n.link || undefined,
+      }));
+      if (!items.length) items.push({ title: '-' });
       const payload: Dict = {
         heading: m.newsTitle.trim() || '-',
-        items: cards.map((n) => ({
-          title: n.title || '-',
-          image_id: isRealUuid(n.imageId) ? n.imageId : undefined,
-          image_url: n.imageUrl || (isRealUuid(n.imageId) ? mediaFallbackUrl(n.imageId) : undefined),
-          date: n.date || undefined,
-          link: n.link || undefined,
-        })),
+        items,
       };
-      if (!payload.items.length) payload.items = [{ title: '-' }];
       putPackedExtra(payload, ['heading'], nonEmptyExtra({ variant: 'energy-news', subtitle: m.newsSubtitle }));
       push(true, 'features', payload);
     }

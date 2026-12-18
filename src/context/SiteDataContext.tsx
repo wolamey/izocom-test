@@ -34,8 +34,7 @@ interface SiteDataContextValue {
   categories: PublicCategory[];
   dealers: PublicDealer[];
   news: PublicNewsItem[];
-  energyArticles: AdminPageListItem[];
-  /** Товары каталога (для карточек «Что производим» на главной) */
+energyArticles: EnergyArticleCard[];  /** Товары каталога (для карточек «Что производим» на главной) */
   products: PublicProductListItem[];
   reload: () => void;
 }
