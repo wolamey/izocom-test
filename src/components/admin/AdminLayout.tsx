@@ -8,7 +8,13 @@ import ChangePasswordModal from './ChangePasswordModal';
 interface NavItem {
   to: string;
   label: string;
-  icon: ReactNode;
+  icon?: ReactNode;
+}
+
+interface NavGroup {
+  title: string;
+  icon?: ReactNode;
+  items: NavItem[];
 }
 
 const iconCls = 'w-4 h-4 shrink-0';
@@ -29,10 +35,15 @@ const pageIcon = (
   </svg>
 );
 
+const energyIcon = (
+  <svg className={iconCls} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+    <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
+  </svg>
+);
+
 const pagesItems: NavItem[] = [
   { to: '/admin/home-page', label: 'Главная страница', icon: homeIcon },
   { to: '/admin/pages/about', label: 'О компании', icon: pageIcon },
-  { to: '/admin/pages/energy', label: 'Энергоэффективность', icon: pageIcon },
   { to: '/admin/pages/about-pipes', label: 'Всё о трубах', icon: pageIcon },
   { to: '/admin/pages/standards', label: 'Стандарты', icon: pageIcon },
   { to: '/admin/pages/projects', label: 'Проекты', icon: pageIcon },
@@ -41,6 +52,15 @@ const pagesItems: NavItem[] = [
   { to: '/admin/pages/dealers', label: 'Представительства', icon: pageIcon },
   { to: '/admin/pages/request', label: 'Страница заявки', icon: pageIcon },
 ];
+
+const energyGroup: NavGroup = {
+  title: 'Энергоэффективность',
+  icon: energyIcon,
+  items: [
+    { to: '/admin/pages/energy', label: 'Страница раздела', icon: pageIcon },
+    { to: '/admin/pages/energy/articles', label: 'Статьи', icon: pageIcon },
+  ],
+};
 
 const catalogItems: NavItem[] = [
   {
@@ -118,13 +138,45 @@ function SidebarGroup({ title, items }: { title: string; items: NavItem[] }) {
   );
 }
 
+/** Вложенная группа: заголовок + подпункты с отступом. */
+function SidebarNavGroup({ group }: { group: NavGroup }) {
+  return (
+    <div className="mb-6">
+      <p className="px-3 mb-2 text-[11px] uppercase tracking-wider font-semibold text-gray-500 flex items-center gap-2">
+        {group.icon}
+        {group.title}
+      </p>
+      <ul className="space-y-0.5">
+        {group.items.map((item) => (
+          <li key={item.to}>
+            <NavLink
+              to={item.to}
+              end
+              className={({ isActive }) =>
+                `flex items-center gap-2.5 pl-5 pr-3 py-2 rounded-lg text-sm transition-colors ${
+                  isActive
+                    ? 'bg-brand-600/20 text-brand-400 border border-brand-500/30'
+                    : 'text-gray-400 hover:text-white hover:bg-white/5 border border-transparent'
+                }`
+              }
+            >
+              {item.icon}
+              <span className="truncate">{item.label}</span>
+            </NavLink>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 export default function AdminLayout() {
   const { user, logout } = useAuth();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [changePasswordOpen, setChangePasswordOpen] = useState(false);
 
   const handleLogout = async () => {
-    await logout(); // POST /api/v1/auth/logout + очистка токенов + редирект на вход
+    await logout();
     setSidebarOpen(false);
   };
 
@@ -168,8 +220,7 @@ export default function AdminLayout() {
       >
         <div className="h-14 flex items-center justify-between px-4 border-b border-white/10">
           <div className="flex items-center gap-2">
-  <img src="/logo.png" className='w-[70px] ' alt="" />
-     
+            <img src="/logo.png" className="w-[70px]" alt="" />
             <div className="leading-tight">
               <p className="font-bold text-sm">Изоком Пласт</p>
               <p className="text-[11px] text-gray-500">Панель управления</p>
@@ -184,10 +235,11 @@ export default function AdminLayout() {
               <path d="M18 6L6 18M6 6l12 12" />
             </svg>
           </button>
-        </div> 
+        </div>
 
         <nav className="flex-1 overflow-y-auto px-3 py-5">
           <SidebarGroup title="Страницы" items={pagesItems} />
+          <SidebarNavGroup group={energyGroup} />
           <SidebarGroup title="Каталог" items={catalogItems} />
           <SidebarGroup title="Новости" items={newsItems} />
         </nav>

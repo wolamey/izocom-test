@@ -1,127 +1,248 @@
-import { HashRouter, Routes, Route } from 'react-router-dom';
-import { AuthProvider, RequireAuth } from './context/AuthContext';
-import { SiteDataProvider } from './context/SiteDataContext';
-import Header from './components/Header';
-import Footer from './components/Footer';
-import CursorFollower from './components/CursorFollower';
-import HomePage from './pages/HomePage';
-import ProductsPage from './pages/ProductsPage';
-import ProductPage from './pages/ProductPage';
-import DocumentsPage from './pages/DocumentsPage';
-import AboutPage from './pages/AboutPage';
-import EnergyEfficiencyPage from './pages/EnergyEfficiencyPage';
-import AllAboutPipesPage from './pages/AllAboutPipesPage';
-import StandardsPage from './pages/StandardsPage';
-import ProjectsPage from './pages/ProjectsPage';
-import ProjectDetailPage from './pages/ProjectDetailPage';
-import NewsPage from './pages/NewsPage';
-import NewsDetailPage from './pages/NewsDetailPage';
-import ContactsPage from './pages/ContactsPage';
-import SalesDepartmentPage from './pages/SalesDepartmentPage';
-import SupplyDepartmentPage from './pages/SupplyDepartmentPage';
-import DealersPage from './pages/DealersPage';
-import AccountingPage from './pages/AccountingPage';
-import ClientDocumentsPage from './pages/ClientDocumentsPage';
-import ClientDocumentDetailPage from './pages/ClientDocumentDetailPage';
-import RequestPage from './pages/RequestPage';
-import ScrollToTop from './components/ScrollToTop';
-import AdminLoginPage from './pages/admin/AdminLoginPage';
-import AdminLayout from './components/admin/AdminLayout';
-import AdminHomePageEditorPage from './pages/admin/AdminHomePageEditorPage';
-import AdminAboutPageEditorPage from './pages/admin/AdminAboutPageEditorPage';
+import { HashRouter, Routes, Route } from "react-router-dom";
+import { AuthProvider, RequireAuth } from "./context/AuthContext";
+import { SiteDataProvider } from "./context/SiteDataContext";
+import Header from "./components/Header";
+import Footer from "./components/Footer";
+import CursorFollower from "./components/CursorFollower";
+import HomePage from "./pages/HomePage";
+import ProductsPage from "./pages/ProductsPage";
+import ProductPage from "./pages/ProductPage";
+import DocumentsPage from "./pages/DocumentsPage";
+import AboutPage from "./pages/AboutPage";
+import EnergyEfficiencyPage from "./pages/EnergyEfficiencyPage";
+import AllAboutPipesPage from "./pages/AllAboutPipesPage";
+import StandardsPage from "./pages/StandardsPage";
+import ProjectsPage from "./pages/ProjectsPage";
+import ProjectDetailPage from "./pages/ProjectDetailPage";
+import NewsPage from "./pages/NewsPage";
+import NewsDetailPage from "./pages/NewsDetailPage";
+import ContactsPage from "./pages/ContactsPage";
+import SalesDepartmentPage from "./pages/SalesDepartmentPage";
+import SupplyDepartmentPage from "./pages/SupplyDepartmentPage";
+import DealersPage from "./pages/DealersPage";
+import AccountingPage from "./pages/AccountingPage";
+import ClientDocumentsPage from "./pages/ClientDocumentsPage";
+import ClientDocumentDetailPage from "./pages/ClientDocumentDetailPage";
+import RequestPage from "./pages/RequestPage";
+import ScrollToTop from "./components/ScrollToTop";
+import AdminLoginPage from "./pages/admin/AdminLoginPage";
+import AdminLayout from "./components/admin/AdminLayout";
+import AdminHomePageEditorPage from "./pages/admin/AdminHomePageEditorPage";
+import AdminAboutPageEditorPage from "./pages/admin/AdminAboutPageEditorPage";
 import {
   AdminCatalogCategoriesPage,
   AdminCatalogProductsPage,
   AdminNewsListPage,
   AdminNewsCreatePage,
   AdminPlaceholderPage,
-} from './pages/admin/AdminPlaceholderPages';
-import AdminEnergyEfficiencyEditorPage from './pages/admin/AdminEnergyEfficiencyEditorPage';
-import ArticleDetailPage from './pages/ArticleDetailPage';
-import AdminAllAboutPipesEditorPage from './pages/admin/AdminAllAboutPipesEditorPage';
-import AdminArticlesListPage from './pages/admin/AdminArticlesListPage';
-import AdminArticleEditorPage from './pages/admin/AdminArticleEditorPage';
-import AdminStandardsEditorPage from './pages/admin/AdminStandardsEditorPage';
-import AdminProjectsEditorPage from './pages/admin/AdminProjectsEditorPage';
-import AdminProjectsListPage from './pages/admin/AdminProjectsListPage';
-import AdminProjectEditorPage from './pages/admin/AdminProjectEditorPage';
+} from "./pages/admin/AdminPlaceholderPages";
+import AdminEnergyEfficiencyEditorPage from "./pages/admin/AdminEnergyEfficiencyEditorPage";
+import ArticleDetailPage from "./pages/ArticleDetailPage";
+import AdminAllAboutPipesEditorPage from "./pages/admin/AdminAllAboutPipesEditorPage";
+import AdminArticlesListPage from "./pages/admin/AdminArticlesListPage";
+import AdminArticleEditorPage from "./pages/admin/AdminArticleEditorPage";
+import AdminStandardsEditorPage from "./pages/admin/AdminStandardsEditorPage";
+import AdminProjectsEditorPage from "./pages/admin/AdminProjectsEditorPage";
+import AdminProjectsListPage from "./pages/admin/AdminProjectsListPage";
+import AdminProjectEditorPage from "./pages/admin/AdminProjectEditorPage";
+import AdminEnergyArticlesListPage from "./pages/admin/AdminEnergyArticlesListPage";
+import AdminEnergyArticleEditorPage from "./pages/admin/AdminEnergyArticleEditorPage";
+import EnergyArticlePage from "./pages/EnergyArticlePage";
 
 export default function App() {
   return (
     <HashRouter>
       <AuthProvider>
-      <SiteDataProvider>
-      <ScrollToTop />
-      <CursorFollower />
-      <Routes>
-        {/* Админ-панель — без шапки и подвала основной части сайта */}
-        <Route path="/admin-login" element={<AdminLoginPage />} />
-        <Route path="/admin" element={<RequireAuth><AdminLayout /></RequireAuth>}>
-          <Route index element={<AdminHomePageEditorPage />} />
-          <Route path="home-page" element={<AdminHomePageEditorPage />} />
-          {/* Страницы сайта */}
-          <Route path="pages/about" element={<AdminAboutPageEditorPage />} />
-   <Route path="pages/energy" element={<AdminEnergyEfficiencyEditorPage />} />
+        <SiteDataProvider>
+          <ScrollToTop />
+          <CursorFollower />
+          <Routes>
+            {/* Админ-панель — без шапки и подвала основной части сайта */}
+            <Route path="/admin-login" element={<AdminLoginPage />} />
+            <Route
+              path="/admin"
+              element={
+                <RequireAuth>
+                  <AdminLayout />
+                </RequireAuth>
+              }
+            >
+              <Route index element={<AdminHomePageEditorPage />} />
+              <Route path="home-page" element={<AdminHomePageEditorPage />} />
+              {/* Страницы сайта */}
+              <Route
+                path="pages/about"
+                element={<AdminAboutPageEditorPage />}
+              />
+              <Route
+                path="pages/energy"
+                element={<AdminEnergyEfficiencyEditorPage />}
+              />
 
-     <Route path="pages/about-pipes" element={<AdminAllAboutPipesEditorPage />} />
-<Route path="pages/about-pipes/articles" element={<AdminArticlesListPage />} />
-<Route path="pages/about-pipes/articles/create" element={<AdminArticleEditorPage />} />
-<Route path="pages/about-pipes/articles/:id" element={<AdminArticleEditorPage/>} />
-  <Route path="pages/standards" element={<AdminStandardsEditorPage />} />
-     <Route path="pages/projects" element={<AdminProjectsEditorPage />} />
-<Route path="pages/projects/items" element={<AdminProjectsListPage />} />
-<Route path="pages/projects/items/create" element={<AdminProjectEditorPage />} />
-<Route path="pages/projects/items/:id" element={<AdminProjectEditorPage />} />
-          <Route path="pages/documents" element={<AdminPlaceholderPage title="Документы" description="Редактирование страницы «Документы»" />} />
-          <Route path="pages/contacts" element={<AdminPlaceholderPage title="Контакты" description="Редактирование страницы «Контакты»" />} />
-          <Route path="pages/dealers" element={<AdminPlaceholderPage title="Представительства" description="Редактирование карточек дилеров и представительств" />} />
-          <Route path="pages/request" element={<AdminPlaceholderPage title="Страница заявки" description="Редактирование страницы «Заявка»" />} />
-          {/* Каталог */}
-          <Route path="catalog/categories" element={<AdminCatalogCategoriesPage />} />
-          <Route path="catalog/products" element={<AdminCatalogProductsPage />} />
-          {/* Новости */}
-          <Route path="news/list" element={<AdminNewsListPage />} />
-          <Route path="news/create" element={<AdminNewsCreatePage />} />
-        </Route>
+<Route path="pages/energy/articles" element={<AdminEnergyArticlesListPage />} />
+<Route path="pages/energy/articles/create" element={<AdminEnergyArticleEditorPage />} />
+<Route path="pages/energy/articles/:id" element={<AdminEnergyArticleEditorPage />} />
+              <Route
+                path="pages/about-pipes"
+                element={<AdminAllAboutPipesEditorPage />}
+              />
+              <Route
+                path="pages/about-pipes/articles"
+                element={<AdminArticlesListPage />}
+              />
+              <Route
+                path="pages/about-pipes/articles/create"
+                element={<AdminArticleEditorPage />}
+              />
+              <Route
+                path="pages/about-pipes/articles/:id"
+                element={<AdminArticleEditorPage />}
+              />
+              <Route
+                path="pages/standards"
+                element={<AdminStandardsEditorPage />}
+              />
+              <Route
+                path="pages/projects"
+                element={<AdminProjectsEditorPage />}
+              />
+              <Route
+                path="pages/projects/items"
+                element={<AdminProjectsListPage />}
+              />
+              <Route
+                path="pages/projects/items/create"
+                element={<AdminProjectEditorPage />}
+              />
+              <Route
+                path="pages/projects/items/:id"
+                element={<AdminProjectEditorPage />}
+              />
+              <Route
+                path="pages/documents"
+                element={
+                  <AdminPlaceholderPage
+                    title="Документы"
+                    description="Редактирование страницы «Документы»"
+                  />
+                }
+              />
+              <Route
+                path="pages/contacts"
+                element={
+                  <AdminPlaceholderPage
+                    title="Контакты"
+                    description="Редактирование страницы «Контакты»"
+                  />
+                }
+              />
+              <Route
+                path="pages/dealers"
+                element={
+                  <AdminPlaceholderPage
+                    title="Представительства"
+                    description="Редактирование карточек дилеров и представительств"
+                  />
+                }
+              />
+              <Route
+                path="pages/request"
+                element={
+                  <AdminPlaceholderPage
+                    title="Страница заявки"
+                    description="Редактирование страницы «Заявка»"
+                  />
+                }
+              />
+              {/* Каталог */}
+              <Route
+                path="catalog/categories"
+                element={<AdminCatalogCategoriesPage />}
+              />
+              <Route
+                path="catalog/products"
+                element={<AdminCatalogProductsPage />}
+              />
+              {/* Новости */}
+              <Route path="news/list" element={<AdminNewsListPage />} />
+              <Route path="news/create" element={<AdminNewsCreatePage />} />
+            </Route>
 
-        {/* Пользовательская часть сайта */}
-        <Route
-          path="/*"
-          element={
-            <div className="min-h-screen flex flex-col">
-              <Header />
-              <main className="flex-1">
-                <Routes>
-                  <Route path="/" element={<HomePage />} />
-                  <Route path="/products" element={<ProductsPage />} />
-                  <Route path="/products/:categoryId" element={<ProductsPage />} />
-                  <Route path="/products/:categoryId/:productId" element={<ProductPage />} />
-                  <Route path="/documents" element={<DocumentsPage />} />
-                  <Route path="/about" element={<AboutPage />} />
-                  <Route path="/energy" element={<EnergyEfficiencyPage />} />
-              <Route path="/about-pipes" element={<AllAboutPipesPage />} />
-<Route path="/articles/:slug" element={<ArticleDetailPage />} />
-                  <Route path="/standards" element={<StandardsPage />} />
-                  <Route path="/projects" element={<ProjectsPage />} />
-                  <Route path="/projects/:projectId" element={<ProjectDetailPage />} />
-                  <Route path="/news" element={<NewsPage />} />
-                  <Route path="/news/:slug" element={<NewsDetailPage />} />
-                  <Route path="/contacts" element={<ContactsPage />} />
-                  <Route path="/contacts/sales" element={<SalesDepartmentPage />} />
-                  <Route path="/contacts/supply" element={<SupplyDepartmentPage />} />
-                  <Route path="/contacts/dealers" element={<DealersPage />} />
-                  <Route path="/contacts/accounting" element={<AccountingPage />} />
-                  <Route path="/documents/client" element={<ClientDocumentsPage />} />
-                  <Route path="/documents/client/:slug" element={<ClientDocumentDetailPage />} />
-                  <Route path="/request" element={<RequestPage />} />
-                </Routes>
-              </main>
-              <Footer />
-            </div>
-          }
-        />
-      </Routes>
-      </SiteDataProvider>
+            {/* Пользовательская часть сайта */}
+            <Route
+              path="/*"
+              element={
+                <div className="min-h-screen flex flex-col">
+                  <Header />
+                  <main className="flex-1">
+                    <Routes>
+                      <Route path="/" element={<HomePage />} />
+                      <Route path="/products" element={<ProductsPage />} />
+                      <Route
+                        path="/products/:categoryId"
+                        element={<ProductsPage />}
+                      />
+                      <Route
+                        path="/products/:categoryId/:productId"
+                        element={<ProductPage />}
+                      />
+                      <Route path="/documents" element={<DocumentsPage />} />
+                      <Route path="/about" element={<AboutPage />} />
+                      <Route
+                        path="/energy"
+                        element={<EnergyEfficiencyPage />}
+                      />
+<Route path="/energy/:slug" element={<EnergyArticlePage />} />
+                      <Route
+                        path="/about-pipes"
+                        element={<AllAboutPipesPage />}
+                      />
+                      <Route
+                        path="/articles/:slug"
+                        element={<ArticleDetailPage />}
+                      />
+                      <Route path="/standards" element={<StandardsPage />} />
+                      <Route path="/projects" element={<ProjectsPage />} />
+                      <Route
+                        path="/projects/:projectId"
+                        element={<ProjectDetailPage />}
+                      />
+                      <Route path="/news" element={<NewsPage />} />
+                      <Route path="/news/:slug" element={<NewsDetailPage />} />
+                      <Route path="/contacts" element={<ContactsPage />} />
+                      <Route
+                        path="/contacts/sales"
+                        element={<SalesDepartmentPage />}
+                      />
+                      <Route
+                        path="/contacts/supply"
+                        element={<SupplyDepartmentPage />}
+                      />
+                      <Route
+                        path="/contacts/dealers"
+                        element={<DealersPage />}
+                      />
+                      <Route
+                        path="/contacts/accounting"
+                        element={<AccountingPage />}
+                      />
+                      <Route
+                        path="/documents/client"
+                        element={<ClientDocumentsPage />}
+                      />
+                      <Route
+                        path="/documents/client/:slug"
+                        element={<ClientDocumentDetailPage />}
+                      />
+                      <Route path="/request" element={<RequestPage />} />
+                    </Routes>
+                  </main>
+                  <Footer />
+                </div>
+              }
+            />
+          </Routes>
+        </SiteDataProvider>
       </AuthProvider>
     </HashRouter>
   );

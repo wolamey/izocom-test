@@ -126,7 +126,35 @@ export async function apiSubmitConsultationForm(payload: ConsultationFormPayload
     body: compact(payload),
   });
 }
+/** Список всех страниц (без секций) — для списка статей/страниц в админке */
+export async function apiAdminListPages(): Promise<AdminPageListItem[]> {
+  const res = await apiRequest<{ data: AdminPageListItem[] }>('/api/v1/admin/pages', { auth: true });
+  return res.data;
+}
 
+/** Удалить страницу навсегда (только superadmin; черновик/архивная) */
+export async function apiAdminDeletePage(contentId: string, version: number): Promise<void> {
+  await apiRequest<void>(`/api/v1/admin/pages/${contentId}?version=${version}`, {
+    method: 'DELETE',
+    auth: true,
+  });
+}
+/** Публичная страница по slug (например «home»). 404 — если страница не создана/не опубликована */
+export async function apiPublicPage(slug: string): Promise<PublicPage> {
+  const res = await apiRequest<{ data: PublicPage }>(
+    `/api/v1/public/pages/${encodeURIComponent(slug)}`,
+  );
+  return res.data;
+}
+
+
+/** Публичный список опубликованных статей раздела «Энергоэффективность» (template=energy-article) */
+export async function apiPublicEnergyArticles(): Promise<AdminPageListItem[]> {
+  const res = await apiRequest<{ data: AdminPageListItem[] }>('/api/v1/admin/pages');
+  return res.data.filter(
+    (p) => p.template === 'energy-article' && p.status === 'published'
+  );
+}
 /** Quote с вложением: multipart/form-data, поле data — JSON-строка QuoteFormPayload, attachment — файл */
 export async function apiSubmitQuoteWithAttachment(
   payload: QuoteFormPayload,
@@ -430,8 +458,9 @@ export interface SiteRead {
 }
 
 /** Публичная страница по slug (например «home»). 404 — если страница не создана/не опубликована */
-export async function apiPublicPage(slug: string): Promise<PublicPage> {
-  const res = await apiRequest<{ data: PublicPage }>(`/api/v1/public/pages/${encodeURIComponent(slug)}`);
+/** Публичный список страниц (если бэкенд поддерживает). Например, все опубликованные страницы. */
+export async function apiPublicPages(): Promise<AdminPageListItem[]> {
+  const res = await apiRequest<{ data: AdminPageListItem[] }>('/api/v1/public/pages');
   return res.data;
 }
 

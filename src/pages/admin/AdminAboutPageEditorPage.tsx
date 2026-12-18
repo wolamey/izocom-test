@@ -12,6 +12,7 @@ import { emptyAboutPage } from '../../lib/aboutPage';
 import type { AboutPageModel } from '../../lib/aboutPage';
 import { loadAboutModel, saveAboutModel } from '../../lib/aboutPageService';
 import { ApiError } from '../../lib/api';
+import { Link } from 'react-router-dom';
 
 type SaveState = 'idle' | 'saving' | 'saved' | 'error';
 
@@ -205,7 +206,13 @@ export default function AdminAboutPageEditor() {
             {dirty && <span className="text-[11px] text-yellow-400">● есть несохранённые изменения</span>}
           </div>
         </div>
-        <div className="shrink-0 flex flex-col items-end gap-2">
+        <div className="shrink-0 flex  items-end gap-2">
+                    <Link
+                      to="/about"
+                      className="shrink-0 bg-white/5 hover:bg-white/10 border border-white/10 text-white text-sm font-medium rounded-lg px-4 py-2.5 transition-colors"
+                    >
+                      Перейти на страницу →
+                    </Link>
           <button
             onClick={() => void doSave()}
             disabled={saveState === 'saving'}
