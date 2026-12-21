@@ -39,8 +39,6 @@ import {
 import AdminEnergyEfficiencyEditorPage from "./pages/admin/AdminEnergyEfficiencyEditorPage";
 import ArticleDetailPage from "./pages/ArticleDetailPage";
 import AdminAllAboutPipesEditorPage from "./pages/admin/AdminAllAboutPipesEditorPage";
-import AdminArticlesListPage from "./pages/admin/AdminArticlesListPage";
-import AdminArticleEditorPage from "./pages/admin/AdminArticleEditorPage";
 import AdminStandardsEditorPage from "./pages/admin/AdminStandardsEditorPage";
 import AdminProjectsEditorPage from "./pages/admin/AdminProjectsEditorPage";
 import AdminProjectsListPage from "./pages/admin/AdminProjectsListPage";
@@ -69,6 +67,7 @@ export default function App() {
             >
               <Route index element={<AdminHomePageEditorPage />} />
               <Route path="home-page" element={<AdminHomePageEditorPage />} />
+
               {/* Страницы сайта */}
               <Route
                 path="pages/about"
@@ -78,26 +77,53 @@ export default function App() {
                 path="pages/energy"
                 element={<AdminEnergyEfficiencyEditorPage />}
               />
-
-<Route path="pages/energy/articles" element={<AdminEnergyArticlesListPage />} />
-<Route path="pages/energy/articles/create" element={<AdminEnergyArticleEditorPage />} />
-<Route path="pages/energy/articles/:id" element={<AdminEnergyArticleEditorPage />} />
               <Route
                 path="pages/about-pipes"
                 element={<AdminAllAboutPipesEditorPage />}
               />
+
+              {/* Статьи: энергоэффективность */}
+              <Route
+                path="pages/energy/articles"
+                element={<AdminEnergyArticlesListPage />}
+              />
+              <Route
+                path="pages/energy/articles/create"
+                element={<AdminEnergyArticleEditorPage />}
+              />
+              <Route
+                path="pages/energy/articles/:id"
+                element={<AdminEnergyArticleEditorPage />}
+              />
+
+              {/* Статьи: всё о трубах */}
               <Route
                 path="pages/about-pipes/articles"
-                element={<AdminArticlesListPage />}
+                element={<AdminEnergyArticlesListPage />}
               />
               <Route
                 path="pages/about-pipes/articles/create"
-                element={<AdminArticleEditorPage />}
+                element={<AdminEnergyArticleEditorPage />}
               />
               <Route
                 path="pages/about-pipes/articles/:id"
-                element={<AdminArticleEditorPage />}
+                element={<AdminEnergyArticleEditorPage />}
               />
+
+              {/* Статьи: все вместе */}
+              <Route
+                path="pages/articles"
+                element={<AdminEnergyArticlesListPage />}
+              />
+              <Route
+                path="pages/articles/create"
+                element={<AdminEnergyArticleEditorPage />}
+              />
+              <Route
+                path="pages/articles/:id"
+                element={<AdminEnergyArticleEditorPage />}
+              />
+
               <Route
                 path="pages/standards"
                 element={<AdminStandardsEditorPage />}
@@ -154,6 +180,7 @@ export default function App() {
                   />
                 }
               />
+
               {/* Каталог */}
               <Route
                 path="catalog/categories"
@@ -163,6 +190,7 @@ export default function App() {
                 path="catalog/products"
                 element={<AdminCatalogProductsPage />}
               />
+
               {/* Новости */}
               <Route path="news/list" element={<AdminNewsListPage />} />
               <Route path="news/create" element={<AdminNewsCreatePage />} />
@@ -192,15 +220,18 @@ export default function App() {
                         path="/energy"
                         element={<EnergyEfficiencyPage />}
                       />
-<Route path="/energy/:slug" element={<EnergyArticlePage />} />
+                      <Route
+                        path="/energy/:slug"
+                        element={<EnergyArticlePage />}
+                      />
                       <Route
                         path="/about-pipes"
                         element={<AllAboutPipesPage />}
                       />
                       <Route
-                        path="/articles/:slug"
+                        path="/about-pipes/:slug"
                         element={<ArticleDetailPage />}
-                      />
+                      />{" "}
                       <Route path="/standards" element={<StandardsPage />} />
                       <Route path="/projects" element={<ProjectsPage />} />
                       <Route

@@ -41,10 +41,9 @@ const energyIcon = (
   </svg>
 );
 
-const pagesItems: NavItem[] = [
+const staticPagesItems: NavItem[] = [
   { to: '/admin/home-page', label: 'Главная страница', icon: homeIcon },
   { to: '/admin/pages/about', label: 'О компании', icon: pageIcon },
-  { to: '/admin/pages/about-pipes', label: 'Всё о трубах', icon: pageIcon },
   { to: '/admin/pages/standards', label: 'Стандарты', icon: pageIcon },
   { to: '/admin/pages/projects', label: 'Проекты', icon: pageIcon },
   { to: '/admin/pages/documents', label: 'Документы', icon: pageIcon },
@@ -53,14 +52,25 @@ const pagesItems: NavItem[] = [
   { to: '/admin/pages/request', label: 'Страница заявки', icon: pageIcon },
 ];
 
-const energyGroup: NavGroup = {
-  title: 'Энергоэффективность',
+const articlePagesGroup: NavGroup = {
+  title: 'Статейные страницы',
   icon: energyIcon,
   items: [
-    { to: '/admin/pages/energy', label: 'Страница раздела', icon: pageIcon },
-    { to: '/admin/pages/energy/articles', label: 'Статьи', icon: pageIcon },
+    { to: '/admin/pages/energy', label: 'Энергоэффективность', icon: pageIcon },
+    { to: '/admin/pages/about-pipes', label: 'Всё о трубах', icon: pageIcon },
+    { to: '/admin/pages/energy/articles', label: 'Статьи: Энергоэффективность', icon: pageIcon },
+    { to: '/admin/pages/about-pipes/articles', label: 'Статьи: Всё о трубах', icon: pageIcon },
+    { to: '/admin/pages/articles', label: 'Все статьи', icon: pageIcon },
   ],
 };
+// const energyGroup: NavGroup = {
+//   title: 'Энергоэффективность', // предлагаю заменить на "статейные страницы"
+//   icon: energyIcon,
+//   items: [
+//     { to: '/admin/pages/energy', label: 'Страница раздела', icon: pageIcon },  // предлагаю заменить на "'энергоэффективность'" и добавить "всё о трубах"
+//     { to: '/admin/pages/energy/articles', label: 'Статьи', icon: pageIcon },
+//   ],
+// };
 
 const catalogItems: NavItem[] = [
   {
@@ -236,12 +246,12 @@ export default function AdminLayout() {
             </svg>
           </button>
         </div>
-
+ 
         <nav className="flex-1 overflow-y-auto px-3 py-5">
-          <SidebarGroup title="Страницы" items={pagesItems} />
-          <SidebarNavGroup group={energyGroup} />
-          <SidebarGroup title="Каталог" items={catalogItems} />
-          <SidebarGroup title="Новости" items={newsItems} />
+<SidebarGroup title="Страницы" items={staticPagesItems} />
+<SidebarNavGroup group={articlePagesGroup} />
+<SidebarGroup title="Каталог" items={catalogItems} />
+<SidebarGroup title="Новости" items={newsItems} />
         </nav>
 
         <div className="p-3 border-t border-white/10">

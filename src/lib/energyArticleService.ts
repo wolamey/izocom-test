@@ -9,33 +9,42 @@ import {
 } from './api';
 import type { AdminPageListItem, AdminPageRead } from './api';
 import {
-  ENERGY_ARTICLE_TEMPLATE,
-  ENERGY_SLUG_PREFIX,
-  emptyEnergyArticle,
-  energyArticleFromApi,
-  energyArticleToSections,
-} from './energyArticle';
-import type { EnergyArticleModel } from './energyArticle';
+  ARTICLE_SECTION_TEMPLATE,
+  articleFromApi,
+  articleToSections,
+  emptyArticle,
+  normalizeArticleSlug,
+  sectionFromSlugOrTemplate,
+  slugFromTitle,
+} from './article';
+import type { ArticleModel, ArticleSection } from './article';
 
-export async function listEnergyArticles(): Promise<AdminPageListItem[]> {
+/** Список всех статей (обоих разделов) или только одного раздела */
+export async function listArticles(section?: ArticleSection): Promise<AdminPageListItem[]> {
   const pages = await apiAdminListPages();
-  return pages.filter(
-    (p) => p.slug.startsWith(ENERGY_SLUG_PREFIX) || p.template === ENERGY_ARTICLE_TEMPLATE,
-  );
+  const templates = Object.values(ARTICLE_SECTION_TEMPLATE);
+  return pages.filter((p) => {
+    const isArticle = p.template ? templates.includes(p.template) : false;
+    if (!isArticle) return false;
+    if (!section) return true;
+    return p.template === ARTICLE_SECTION_TEMPLATE[section];
+  });
 }
 
-export async function loadEnergyArticle(id: string): Promise<EnergyArticleModel> {
+export async function loadArticle(id: string): Promise<ArticleModel> {
   const page = await apiAdminGetPage(id);
-  return energyArticleFromApi(page);
+  return articleFromApi(page);
 }
 
-export async function saveEnergyArticle(
-  model: EnergyArticleModel,
+export async function saveArticle(
+  model: ArticleModel,
   opts: { publish?: boolean } = {},
-): Promise<EnergyArticleModel> {
-  const sections = energyArticleToSections(model);
+): Promise<ArticleModel> {
+  const sections = articleToSections(model);
   const title = model.title || 'Статья';
-  const slug = model.slug || `${ENERGY_SLUG_PREFIX}article`;
+  const template = ARTICLE_SECTION_TEMPLATE[model.section];
+  const prefix = model.section === 'energy' ? 'energy-' : 'about-pipes-';
+  const slug = model.slug || normalizeArticleSlug(slugFromTitle(model.title), model.section) || `${prefix}article`;
   let page: AdminPageRead;
 
   if (model.pageId) {
@@ -59,7 +68,7 @@ export async function saveEnergyArticle(
       page = await apiAdminCreatePage({
         slug,
         title,
-        template: ENERGY_ARTICLE_TEMPLATE,
+        template,
         sections,
       });
     } catch (e) {
@@ -74,29 +83,12 @@ export async function saveEnergyArticle(
     page = await apiAdminPublishPage(page.id, page.version);
   }
 
-  return energyArticleFromApi(page);
+  return articleFromApi(page);
 }
 
-export async function deleteEnergyArticle(model: EnergyArticleModel): Promise<void> {
+export async function deleteArticle(model: ArticleModel): Promise<void> {
   if (!model.pageId) return;
   await apiAdminDeletePage(model.pageId, model.version);
 }
 
-export function slugFromTitle(title: string): string {
-  const base = title
-    .toLowerCase()
-    .trim()
-    .replace(/[^a-z0-9а-яё\s-]/gi, '')
-    .replace(/\s+/g, '-')
-    .replace(/-+/g, '-')
-    .replace(/^-|-$/g, '');
-  return base || 'article';
-}
-
-export function normalizeSlug(raw: string): string {
-  const s = raw.trim().replace(/^\/+/, '');
-  if (!s) return '';
-  if (s.startsWith(ENERGY_SLUG_PREFIX)) return s;
-  return `${ENERGY_SLUG_PREFIX}${s}`;
-}
-export { emptyEnergyArticle };
+export { emptyArticle, normalizeArticleSlug, slugFromTitle, sectionFromSlugOrTemplate };

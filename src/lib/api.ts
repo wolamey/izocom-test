@@ -650,4 +650,10 @@ export async function apiAdminPreviewPage(contentId: string): Promise<PublicPage
   );
   return res.data;
 }
- 
+ /** Публичный список опубликованных статей раздела «Всё о трубах» (template=about-pipes-article) */
+export async function apiPublicAboutPipesArticles(): Promise<AdminPageListItem[]> {
+  const res = await apiRequest<{ data: AdminPageListItem[] }>('/api/v1/admin/pages');
+  return res.data.filter(
+    (p) => p.template === 'about-pipes-article' && p.status === 'published'
+  );
+}
