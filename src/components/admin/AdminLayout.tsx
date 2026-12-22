@@ -40,14 +40,11 @@ const energyIcon = (
     <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
   </svg>
 );
-
 const staticPagesItems: NavItem[] = [
   { to: '/admin/home-page', label: 'Главная страница', icon: homeIcon },
   { to: '/admin/pages/about', label: 'О компании', icon: pageIcon },
   { to: '/admin/pages/standards', label: 'Стандарты', icon: pageIcon },
-  { to: '/admin/pages/projects', label: 'Проекты', icon: pageIcon },
   { to: '/admin/pages/documents', label: 'Документы', icon: pageIcon },
-  { to: '/admin/pages/contacts', label: 'Контакты', icon: pageIcon },
   { to: '/admin/pages/dealers', label: 'Представительства', icon: pageIcon },
   { to: '/admin/pages/request', label: 'Страница заявки', icon: pageIcon },
 ];
@@ -61,6 +58,24 @@ const articlePagesGroup: NavGroup = {
     { to: '/admin/pages/energy/articles', label: 'Статьи: Энергоэффективность', icon: pageIcon },
     { to: '/admin/pages/about-pipes/articles', label: 'Статьи: Всё о трубах', icon: pageIcon },
     { to: '/admin/pages/articles', label: 'Все статьи', icon: pageIcon },
+  ],
+};
+const contactsGroup: NavGroup = {
+  title: 'Контакты',
+  icon: pageIcon,
+  items: [
+    { to: '/admin/pages/contacts/sales', label: 'Отдел продаж', icon: pageIcon },
+    { to: '/admin/pages/contacts/supply', label: 'Отдел снабжения', icon: pageIcon },
+    { to: '/admin/pages/contacts/dealers', label: 'Дилеры', icon: pageIcon },
+    { to: '/admin/pages/contacts/accounting', label: 'Бухгалтерия', icon: pageIcon },
+  ],
+};
+const projectsGroup: NavGroup = {
+  title: 'Наши объекты',
+  icon: pageIcon,
+  items: [
+    { to: '/admin/pages/projects', label: 'Страница раздела', icon: pageIcon },
+    { to: '/admin/pages/projects/items', label: 'Объекты', icon: pageIcon },
   ],
 };
 // const energyGroup: NavGroup = {
@@ -250,6 +265,8 @@ export default function AdminLayout() {
         <nav className="flex-1 overflow-y-auto px-3 py-5">
 <SidebarGroup title="Страницы" items={staticPagesItems} />
 <SidebarNavGroup group={articlePagesGroup} />
+<SidebarNavGroup group={projectsGroup} />
+<SidebarNavGroup group={contactsGroup} />
 <SidebarGroup title="Каталог" items={catalogItems} />
 <SidebarGroup title="Новости" items={newsItems} />
         </nav>

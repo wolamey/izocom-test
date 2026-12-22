@@ -11,22 +11,19 @@ import type { FormSubmitResult } from '../lib/api';
 export type RequestFormType = 'quote' | 'contact' | 'consultation';
 
 interface RequestFormProps {
+  mode?: 'contact' | 'quote';
   compact?: boolean;
   formType?: RequestFormType;
-  /** URL страницы, с которой отправляется форма (source_url) */
   sourceUrl?: string;
-  /** Версия согласия (consent_version) */
   consentVersion?: string;
-  /** Контекст/product — для quote */
   product?: string;
   context?: string;
-  /** Показывать поле вложения (только для quote) */
   withAttachment?: boolean;
-  /** Колбэк после успешной отправки */
   onSuccess?: (res: FormSubmitResult) => void;
 }
 
 export default function RequestForm({
+  mode,
   compact = false,
   formType = 'quote',
   sourceUrl,
@@ -36,6 +33,10 @@ export default function RequestForm({
   withAttachment = false,
   onSuccess,
 }: RequestFormProps) {
+  // mode приоритетнее formType
+  const effectiveType: RequestFormType =
+    mode === 'contact' ? 'contact' : mode === 'quote' ? 'quote' : formType;
+
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
@@ -54,8 +55,8 @@ export default function RequestForm({
     setError('');
     if (!name.trim()) { setError('Укажите имя'); return; }
     if (!consent) { setError('Необходимо согласие на обработку персональных данных'); return; }
-    if (formType === 'consultation' && !question.trim()) { setError('Укажите вопрос'); return; }
-    if (formType === 'quote' && !message.trim() && !attachment) { setError('Опишите задачу или приложите файл'); return; }
+    if (effectiveType === 'consultation' && !question.trim()) { setError('Укажите вопрос'); return; }
+    if (effectiveType === 'quote' && !message.trim() && !attachment) { setError('Опишите задачу или приложите файл'); return; }
 
     setSending(true);
     try {
@@ -70,9 +71,9 @@ export default function RequestForm({
       };
 
       let res: FormSubmitResult;
-      if (formType === 'contact') {
+      if (effectiveType === 'contact') {
         res = await apiSubmitContactForm({ ...base, message: message.trim() || undefined });
-      } else if (formType === 'consultation') {
+      } else if (effectiveType === 'consultation') {
         res = await apiSubmitConsultationForm({ ...base, question: question.trim() });
       } else {
         const quotePayload = {
@@ -91,7 +92,6 @@ export default function RequestForm({
 
       setDone(true);
       onSuccess?.(res);
-      // сброс
       setName(''); setPhone(''); setEmail(''); setCompany(''); setMessage(''); setQuestion('');
       setConsent(false); setAttachment(null);
     } catch (e) {
@@ -139,7 +139,7 @@ export default function RequestForm({
         />
       </div>
 
-      {formType === 'quote' && (
+      {effectiveType === 'quote' && (
         <input
           value={company}
           onChange={(e) => setCompany(e.target.value)}
@@ -148,7 +148,7 @@ export default function RequestForm({
         />
       )}
 
-      {formType === 'consultation' ? (
+      {effectiveType === 'consultation' ? (
         <textarea
           value={question}
           onChange={(e) => setQuestion(e.target.value)}
@@ -160,13 +160,13 @@ export default function RequestForm({
         <textarea
           value={message}
           onChange={(e) => setMessage(e.target.value)}
-          placeholder={formType === 'quote' ? 'Опишите задачу / спецификацию' : 'Сообщение'}
+          placeholder={effectiveType === 'quote' ? 'Опишите задачу / спецификацию' : 'Сообщение'}
           rows={3}
           className="w-full bg-gray-900 border border-white/10 rounded-lg px-3 py-2 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-brand-500/50"
         />
       )}
 
-      {formType === 'quote' && withAttachment && (
+      {effectiveType === 'quote' && withAttachment && (
         <div>
           <input
             type="file"

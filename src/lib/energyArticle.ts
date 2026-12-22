@@ -9,7 +9,7 @@ import type { AdminPageRead, PublicPage, PublicPageSection, SectionWrite } from 
 export const ENERGY_ARTICLE_TEMPLATE = 'energy-article';
 export const ENERGY_SLUG_PREFIX = 'energy-';
 
-export type ArticleBlock =
+export type ArticleBlock = 
   | { type: 'paragraph'; text: string }
   | { type: 'heading'; level: 2 | 3; text: string }
   | { type: 'image'; imageId: string; imageUrl: string; alt: string; caption: string }

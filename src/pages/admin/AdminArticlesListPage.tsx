@@ -4,7 +4,7 @@ import { AdminSectionCard } from '../../components/admin/fields';
 // В будущем — загрузка с API. Сейчас — пустой массив-заглушка.
 interface ArticleRow {
   id: number;
-  slug: string;
+  slug: string; 
   title: string;
   status: 'published' | 'draft';
   views: number;

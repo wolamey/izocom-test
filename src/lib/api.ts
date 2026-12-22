@@ -597,9 +597,9 @@ export interface CreatePageRequest {
   template?: string;
   sections?: SectionWrite[];
 }
-
 export interface UpdatePageRequest {
-  version: number; // оптимистичная блокировка: текущая версия на сервере
+  version: number;
+  new_slug?: string | null;
   title?: string | null;
   template?: string | null;
   sections?: SectionWrite[] | null;
@@ -655,5 +655,13 @@ export async function apiPublicAboutPipesArticles(): Promise<AdminPageListItem[]
   const res = await apiRequest<{ data: AdminPageListItem[] }>('/api/v1/admin/pages');
   return res.data.filter(
     (p) => p.template === 'about-pipes-article' && p.status === 'published'
+  );
+}
+
+/** Публичный список опубликованных объектов (template=project) */
+export async function apiPublicProjects(): Promise<AdminPageListItem[]> {
+  const res = await apiRequest<{ data: AdminPageListItem[] }>('/api/v1/admin/pages');
+  return res.data.filter(
+    (p) => p.template === 'project' && p.status === 'published'
   );
 }

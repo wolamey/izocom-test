@@ -1,29 +1,36 @@
-import { Link } from 'react-router-dom';
-import { AdminSectionCard } from '../../components/admin/fields';
-
-// В будущем — загрузка с API. Сейчас — пустой массив-заглушка.
-interface ProjectRow {
-  id: string;        // slug
-  title: string;
-  category: string;
-  date: string;
-  status: 'published' | 'draft';
-}
-
-const mockRows: ProjectRow[] = [];
+import { useCallback, useEffect, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { listProjects } from '../../lib/projectService';
+import type { AdminPageListItem } from '../../lib/api';
+import { ApiError } from '../../lib/api';
 
 export default function AdminProjectsListPage() {
-  const rows = mockRows;
+  const navigate = useNavigate();
+  const [items, setItems] = useState<AdminPageListItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  const reload = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    try {
+      setItems(await listProjects());
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : e instanceof Error ? e.message : 'Не удалось загрузить список');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => { void reload(); }, [reload]);
 
   return (
     <div className="pb-10">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-6">
         <div>
-          <p className="text-xs uppercase tracking-wider text-brand-400 font-semibold mb-1">Наши объекты</p>
-          <h1 className="text-2xl font-bold text-white">Проекты</h1>
-          <p className="text-sm text-gray-500 mt-1">
-            Управление проектами портфолио: создание, редактирование, публикация
-          </p>
+          <p className="text-xs uppercase tracking-wider text-brand-400 font-semibold mb-1">Страницы</p>
+          <h1 className="text-2xl font-bold text-white">Наши объекты</h1>
+          <p className="text-sm text-gray-500 mt-1">Управление проектами и объектами</p>
         </div>
         <div className="flex gap-2">
           <Link
@@ -32,58 +39,65 @@ export default function AdminProjectsListPage() {
           >
             ← Настройки страницы
           </Link>
-          <Link
-            to="/admin/pages/projects/items/create"
-            className="shrink-0 bg-brand-600 hover:bg-brand-700 text-white text-sm font-medium rounded-lg px-5 py-2.5 transition-colors"
+          <button
+            onClick={() => navigate('/admin/pages/projects/items/create')}
+            className="bg-brand-600 hover:bg-brand-700 text-white text-sm font-medium rounded-lg px-5 py-2.5"
           >
-            + Создать проект
-          </Link>
+            + Добавить объект
+          </button>
         </div>
       </div>
 
-      <AdminSectionCard
-        title="Все проекты"
-        subtitle={rows.length === 0 ? 'Пока нет проектов — создайте первый' : `Всего: ${rows.length}`}
-      >
-        {rows.length === 0 ? (
-          <div className="text-center py-12">
-            <p className="text-gray-400 mb-4">Проекты пока не созданы.</p>
-            <Link
-              to="/admin/pages/projects/items/create"
-              className="inline-block bg-brand-600 hover:bg-brand-700 text-white text-sm font-medium rounded-lg px-5 py-2.5 transition-colors"
-            >
-              Создать первый проект
-            </Link>
-          </div>
+      {loading && (
+        <div className="py-20 flex flex-col items-center gap-3 text-gray-400">
+          <div className="w-8 h-8 border-2 border-brand-500/30 border-t-brand-500 rounded-full animate-spin" />
+          <p className="text-sm">Загрузка списка объектов…</p>
+        </div>
+      )}
+
+      {error && !loading && (
+        <div className="py-10 flex flex-col items-center gap-3 text-center">
+          <p className="text-red-400 text-sm">{error}</p>
+          <button onClick={() => void reload()} className="bg-brand-600 hover:bg-brand-700 text-white text-sm rounded-lg px-4 py-2">
+            Повторить
+          </button>
+        </div>
+      )}
+
+      {!loading && !error && (
+        items.length === 0 ? (
+          <div className="py-16 text-center text-gray-500 text-sm">Объектов пока нет.</div>
         ) : (
-          <div className="overflow-x-auto">
+          <div className="bg-gray-900/40 border border-white/10 rounded-2xl overflow-hidden">
             <table className="w-full text-sm">
-              <thead>
-                <tr className="text-left text-gray-400 border-b border-white/10">
-                  <th className="py-2 pr-4">Название</th>
-                  <th className="py-2 pr-4">Slug</th>
-                  <th className="py-2 pr-4">Категория</th>
-                  <th className="py-2 pr-4">Дата</th>
-                  <th className="py-2 pr-4">Статус</th>
-                  <th className="py-2 pr-4">Действия</th>
+              <thead className="bg-white/5 text-gray-400">
+                <tr>
+                  <th className="text-left px-4 py-3 font-medium">Заголовок</th>
+                  <th className="text-left px-4 py-3 font-medium">Slug</th>
+                  <th className="text-left px-4 py-3 font-medium">Статус</th>
+                  <th className="text-left px-4 py-3 font-medium">Версия</th>
+                  <th className="text-right px-4 py-3 font-medium">Действия</th>
                 </tr>
               </thead>
               <tbody>
-                {rows.map((r) => (
-                  <tr key={r.id} className="border-b border-white/5">
-                    <td className="py-2 pr-4 text-white">{r.title}</td>
-                    <td className="py-2 pr-4 text-gray-500">{r.id}</td>
-                    <td className="py-2 pr-4 text-gray-400">{r.category}</td>
-                    <td className="py-2 pr-4 text-gray-400">{r.date}</td>
-                    <td className="py-2 pr-4">
-                      <span className={`px-2 py-0.5 rounded-full text-xs ${r.status === 'published' ? 'bg-green-500/20 text-green-400' : 'bg-yellow-500/20 text-yellow-400'}`}>
-                        {r.status === 'published' ? 'Опубликован' : 'Черновик'}
+                {items.map((p) => (
+                  <tr key={p.id} className="border-t border-white/5 hover:bg-white/5 transition-colors">
+                    <td className="px-4 py-3 text-white">{p.title || '—'}</td>
+                    <td className="px-4 py-3 text-gray-400 font-mono text-xs">{p.slug}</td>
+                    <td className="px-4 py-3">
+                      <span className={`px-2 py-0.5 rounded-full text-[11px] font-medium ${
+                        p.status === 'published'
+                          ? 'bg-green-500/10 border border-green-500/30 text-green-400'
+                          : 'bg-gray-500/10 border border-gray-500/30 text-gray-400'
+                      }`}>
+                        {p.status === 'published' ? 'Опубликован' : 'Черновик'}
                       </span>
                     </td>
-                    <td className="py-2 pr-4">
+                    <td className="px-4 py-3 text-gray-400">v{p.version ?? 0}</td>
+                    <td className="px-4 py-3 text-right">
                       <Link
-                        to={`/admin/pages/projects/items/${r.id}`}
-                        className="text-brand-400 hover:underline"
+                        to={`/admin/pages/projects/items/${p.id}`}
+                        className="text-brand-400 hover:text-brand-300 text-xs font-medium"
                       >
                         Редактировать
                       </Link>
@@ -93,8 +107,8 @@ export default function AdminProjectsListPage() {
               </tbody>
             </table>
           </div>
-        )}
-      </AdminSectionCard>
+        )
+      )}
     </div>
   );
 }

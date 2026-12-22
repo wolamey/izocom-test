@@ -35,6 +35,8 @@ export interface ArticleModel {
   section: ArticleSection;
   /** Полный slug: `<prefix><slug>` */
   slug: string;
+  /** Исходный slug (при загрузке) — для определения, изменился ли slug */
+  originalSlug: string;
   title: string;
   excerpt: string;
   blocks: ArticleBlock[];
@@ -57,6 +59,7 @@ export function emptyArticle(section: ArticleSection = 'energy'): ArticleModel {
     pageId: null,
     section,
     slug: '',
+    originalSlug: '',
     title: '',
     excerpt: '',
     blocks: [{ type: 'paragraph', text: '' }],
@@ -255,6 +258,7 @@ export function articleFromApi(page: PublicPage | AdminPageRead): ArticleModel {
   const m = emptyArticle(section);
   m.pageId = page.id;
   m.slug = page.slug;
+  m.originalSlug = page.slug;
   m.title = page.title;
   m.version = (page as AdminPageRead).version ?? 0;
   m.status = ((page as AdminPageRead).status ?? 'published') as ArticleModel['status'];
@@ -312,7 +316,7 @@ export function articleToSections(m: ArticleModel): SectionWrite[] {
   // 1. HERO
   {
     const heroPayload: Dict = {
-      title: m.title.trim() || ' ',
+      title: m.title.trim() || '-',
       eyebrow: m.category.trim() || ARTICLE_SECTION_LABEL[m.section],
       text: m.excerpt.trim() || ' ',
       image_id: isRealUuid(m.imageId) ? m.imageId : undefined,
@@ -332,7 +336,7 @@ export function articleToSections(m: ArticleModel): SectionWrite[] {
   {
     const blocks = m.blocks.length ? m.blocks : [{ type: 'paragraph' as const, text: '' }];
     push(true, 'rich_text', {
-      heading: m.title.trim() || ' ',
+      heading: m.title.trim() || '-',
       body: JSON.stringify(blocks),
     });
   }

@@ -45,6 +45,7 @@ export async function saveArticle(
   const template = ARTICLE_SECTION_TEMPLATE[model.section];
   const prefix = model.section === 'energy' ? 'energy-' : 'about-pipes-';
   const slug = model.slug || normalizeArticleSlug(slugFromTitle(model.title), model.section) || `${prefix}article`;
+  const slugChanged = !!slug && slug !== model.originalSlug;
   let page: AdminPageRead;
 
   if (model.pageId) {
@@ -52,6 +53,7 @@ export async function saveArticle(
       version: model.version,
       title,
       sections,
+      ...(slugChanged ? { new_slug: slug } : {}),
     }).catch(async (e) => {
       if (e instanceof ApiError && e.status === 409) {
         const fresh = await apiAdminGetPage(model.pageId!);
@@ -59,6 +61,7 @@ export async function saveArticle(
           version: fresh.version,
           title,
           sections,
+          ...(slugChanged ? { new_slug: slug } : {}),
         });
       }
       throw e;

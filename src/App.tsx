@@ -46,6 +46,8 @@ import AdminProjectEditorPage from "./pages/admin/AdminProjectEditorPage";
 import AdminEnergyArticlesListPage from "./pages/admin/AdminEnergyArticlesListPage";
 import AdminEnergyArticleEditorPage from "./pages/admin/AdminEnergyArticleEditorPage";
 import EnergyArticlePage from "./pages/EnergyArticlePage";
+import AdminSalesPageEditorPage from "./pages/admin/AdminSalesPageEditorPage";
+import AdminSupplyPageEditorPage from "./pages/admin/AdminSupplyPageEditorPage";
 
 export default function App() {
   return (
@@ -132,6 +134,7 @@ export default function App() {
                 path="pages/projects"
                 element={<AdminProjectsEditorPage />}
               />
+              
               <Route
                 path="pages/projects/items"
                 element={<AdminProjectsListPage />}
@@ -180,7 +183,8 @@ export default function App() {
                   />
                 }
               />
-
+<Route path="pages/contacts/sales" element={<AdminSalesPageEditorPage />} />
+<Route path="pages/contacts/supply" element={<AdminSupplyPageEditorPage />} />
               {/* Каталог */}
               <Route
                 path="catalog/categories"

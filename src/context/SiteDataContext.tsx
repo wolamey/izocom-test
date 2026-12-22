@@ -11,6 +11,7 @@ import {
   apiPublicAboutPipesArticles,
   apiPublicEnergyArticles,
   apiPublicPage,
+  apiPublicProjects,
   apiSite,
 } from '../lib/api';
 import type { AdminPageListItem, PublicCategory, PublicDealer, PublicNewsItem, PublicProductListItem, SiteRead } from '../lib/api';
@@ -25,7 +26,14 @@ import { ABOUT_PIPES_PAGE_SLUG, aboutPipesPageFromApi } from '../lib/aboutPipesP
 import type { AboutPipesPageModel } from '../lib/aboutPipesPage';
 import { STANDARDS_PAGE_SLUG, standardsPageFromApi } from '../lib/standardsPage';
 import type { StandardsPageModel } from '../lib/standardsPage';
+import { PROJECTS_PAGE_SLUG, projectsPageFromApi } from '../lib/projectsPage';
+import type { ProjectsPageModel } from '../lib/projectsPage';
+import { SALES_PAGE_SLUG, salesPageFromApi } from '../lib/salesPage';
+import type { SalesPageModel } from '../lib/salesPage';
+import { SUPPLY_PAGE_SLUG, supplyPageFromApi } from '../lib/supplyPage';
+import type { SupplyPageModel } from '../lib/supplyPage';
 import { articleFromApi } from '../lib/article';
+import { projectFromApi } from '../lib/project';
 
 export interface EnergyArticleCard {
   id: string;
@@ -47,6 +55,16 @@ export interface AboutPipesArticleCard {
   relatedSlugs: string[];
 }
 
+export interface ProjectCard {
+  id: string;
+  slug: string;
+  title: string;
+  imageUrl: string;
+  category: string;
+  date: string;
+  publishedAt: string | null;
+}
+
 interface SiteDataContextValue {
   loading: boolean;
   error: string | null;
@@ -56,11 +74,15 @@ interface SiteDataContextValue {
   about: AboutPageModel | null;
   aboutPipes: AboutPipesPageModel | null;
   standards: StandardsPageModel | null;
+  projectsPage: ProjectsPageModel | null;
+  sales: SalesPageModel | null;
+  supply: SupplyPageModel | null;
   categories: PublicCategory[];
   dealers: PublicDealer[];
   news: PublicNewsItem[];
   energyArticles: EnergyArticleCard[];
   aboutPipesArticles: AboutPipesArticleCard[];
+  projects: ProjectCard[];
   products: PublicProductListItem[];
   reload: () => void;
 }
@@ -75,6 +97,9 @@ export function SiteDataProvider({ children }: { children: ReactNode }) {
   const [about, setAbout] = useState<AboutPageModel | null>(null);
   const [aboutPipes, setAboutPipes] = useState<AboutPipesPageModel | null>(null);
   const [standards, setStandards] = useState<StandardsPageModel | null>(null);
+  const [projectsPage, setProjectsPage] = useState<ProjectsPageModel | null>(null);
+  const [sales, setSales] = useState<SalesPageModel | null>(null);
+  const [supply, setSupply] = useState<SupplyPageModel | null>(null);
   const [categories, setCategories] = useState<PublicCategory[]>([]);
   const [dealers, setDealers] = useState<PublicDealer[]>([]);
   const [news, setNews] = useState<PublicNewsItem[]>([]);
@@ -83,6 +108,7 @@ export function SiteDataProvider({ children }: { children: ReactNode }) {
   const [energy, setEnergy] = useState<EnergyPageModel | null>(null);
   const [energyArticles, setEnergyArticles] = useState<EnergyArticleCard[]>([]);
   const [aboutPipesArticles, setAboutPipesArticles] = useState<AboutPipesArticleCard[]>([]);
+  const [projects, setProjects] = useState<ProjectCard[]>([]);
 
   useEffect(() => {
     let cancelled = false;
@@ -97,20 +123,24 @@ export function SiteDataProvider({ children }: { children: ReactNode }) {
         apiPublicPage(ENERGY_PAGE_SLUG),
         apiPublicPage(ABOUT_PIPES_PAGE_SLUG),
         apiPublicPage(STANDARDS_PAGE_SLUG),
+        apiPublicPage(PROJECTS_PAGE_SLUG),
+        apiPublicPage(SALES_PAGE_SLUG),
+        apiPublicPage(SUPPLY_PAGE_SLUG),
         apiCategories(),
         apiDealers(),
         apiNews({ page: 1, limit: 10 }),
         apiProducts({ page: 1, limit: 8 }),
         apiPublicEnergyArticles(),
         apiPublicAboutPipesArticles(),
+        apiPublicProjects(),
       ]);
 
       if (cancelled) return;
 
       const [
-        rSite, rHome, rAbout, rEnergy, rAboutPipes, rStandards,
+        rSite, rHome, rAbout, rEnergy, rAboutPipes, rStandards, rProjectsPage, rSales, rSupply,
         rCats, rDealers, rNews, rProducts,
-        rEnergyArticles, rAboutPipesArticles,
+        rEnergyArticles, rAboutPipesArticles, rProjects,
       ] = results;
 
       if (rSite.status === 'fulfilled') setSite(rSite.value);
@@ -119,6 +149,9 @@ export function SiteDataProvider({ children }: { children: ReactNode }) {
       if (rEnergy.status === 'fulfilled') setEnergy(energyPageFromApi(rEnergy.value));
       if (rAboutPipes.status === 'fulfilled') setAboutPipes(aboutPipesPageFromApi(rAboutPipes.value));
       if (rStandards.status === 'fulfilled') setStandards(standardsPageFromApi(rStandards.value));
+      if (rProjectsPage.status === 'fulfilled') setProjectsPage(projectsPageFromApi(rProjectsPage.value));
+      if (rSales.status === 'fulfilled') setSales(salesPageFromApi(rSales.value));
+      if (rSupply.status === 'fulfilled') setSupply(supplyPageFromApi(rSupply.value));
       if (rCats.status === 'fulfilled') setCategories(rCats.value);
       if (rDealers.status === 'fulfilled') setDealers(rDealers.value);
       if (rNews.status === 'fulfilled') setNews(rNews.value.data);
@@ -180,6 +213,34 @@ export function SiteDataProvider({ children }: { children: ReactNode }) {
         setAboutPipesArticles(cards);
       }
 
+      // Догрузка деталей объектов
+      if (rProjects.status === 'fulfilled') {
+        const base = rProjects.value;
+        const details = await Promise.allSettled(base.map((p) => apiPublicPage(p.slug)));
+        const cards: ProjectCard[] = base.map((p, idx) => {
+          const d = details[idx];
+          let imageUrl = '';
+          let category = '';
+          let date = '';
+          if (d.status === 'fulfilled') {
+            const model = projectFromApi(d.value);
+            imageUrl = model.imageUrl;
+            category = model.category;
+            date = model.date;
+          }
+          return {
+            id: p.id,
+            slug: p.slug,
+            title: p.title,
+            imageUrl,
+            category,
+            date,
+            publishedAt: p.published_at ?? null,
+          };
+        });
+        setProjects(cards);
+      }
+
       const failed = results.filter((r) => r.status === 'rejected');
       if (failed.length === results.length && failed.length > 0) {
         const e = (failed[0] as PromiseRejectedResult).reason;
@@ -205,11 +266,15 @@ export function SiteDataProvider({ children }: { children: ReactNode }) {
         about,
         aboutPipes,
         standards,
+        projectsPage,
+        sales,
+        supply,
         categories,
         dealers,
         news,
         energyArticles,
         aboutPipesArticles,
+        projects,
         products,
         reload: () => setTick((t) => t + 1),
       }}
