@@ -43,7 +43,9 @@ export interface ProjectsPageModel {
 // ---------- Пустые значения ----------
 
 export const emptyProjectsStat = (): ProjectsStat => ({ value: '', label: '' });
-
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const isUuid = (s: string) => UUID_RE.test(s);
+const isRealUuid = (s: string) => isUuid(s) && !/^0{8}-0{4}-0{4}-0{4}-0{12}$/i.test(s);
 export function emptyProjectsPage(): ProjectsPageModel {
   return {
     pageId: null,
