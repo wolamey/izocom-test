@@ -114,26 +114,8 @@ const catalogItems: NavItem[] = [
 ];
 
 const newsItems: NavItem[] = [
-  {
-    to: '/admin/news/list',
-    label: 'Список новостей',
-    icon: (
-      <svg className={iconCls} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-        <path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2" />
-        <path d="M18 14h-8M15 18h-5M10 8h8v6h-8V8Z" />
-      </svg>
-    ),
-  },
-  {
-    to: '/admin/news/create',
-    label: 'Добавить новость',
-    icon: (
-      <svg className={iconCls} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-        <circle cx="12" cy="12" r="10" />
-        <path d="M12 8v8M8 12h8" />
-      </svg>
-    ),
-  },
+  { to: '/admin/news/page', label: 'Страница раздела', icon: pageIcon },
+  { to: '/admin/news/list', label: 'Список новостей', icon: pageIcon },
 ];
 
 function SidebarGroup({ title, items }: { title: string; items: NavItem[] }) {

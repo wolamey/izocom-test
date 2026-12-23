@@ -1,8 +1,38 @@
 import { Link } from 'react-router-dom';
 import { ChevronRight, Phone, Mail, Clock, Calculator, FileText, Building2 } from 'lucide-react';
 import RequestForm from '../components/RequestForm';
+import { useSiteData } from '../context/SiteDataContext';
 
 export default function AccountingPage() {
+  const { accounting: s, loading } = useSiteData();
+
+  if (loading && !s) {
+    return (
+      <div className="min-h-[60vh] bg-gray-900 flex items-center justify-center text-gray-400">
+        <div className="w-8 h-8 border-2 border-brand-500/30 border-t-brand-500 rounded-full animate-spin" />
+      </div>
+    );
+  }
+  if (!s) return null;
+
+  const hasHero =
+    s.heroBadge.trim() || s.heroTitleFirst.trim() || s.heroTitleAccent.trim() ||
+    s.heroText1.trim() || s.heroText2.trim();
+
+  const hasContacts =
+    s.phone.trim() || s.email1.trim() || s.email2.trim() || s.contactsTitle.trim();
+  const hasSchedule =
+    s.schedule.some((x) => x.days.trim() || x.time.trim()) ||
+    s.documentsTitle.trim() || s.documentsText.trim() ||
+    s.scheduleStats.some((x) => x.value.trim() || x.label.trim());
+  const hasRequisites =
+    s.requisitesTitle.trim() || s.requisitesText.trim() || s.requisitesBadge.trim() ||
+    s.requisitesStats.some((x) => x.value.trim() || x.label.trim());
+
+  const scheduleItems = s.schedule.filter((x) => x.days.trim() || x.time.trim());
+  const scheduleStats = s.scheduleStats.filter((x) => x.value.trim() || x.label.trim());
+  const requisitesStats = s.requisitesStats.filter((x) => x.value.trim() || x.label.trim());
+
   return (
     <div>
       {/* Breadcrumbs */}
@@ -18,248 +48,228 @@ export default function AccountingPage() {
         </div>
       </div>
 
-      {/* Hero Section */}
-      <section className="relative bg-gray-900 py-20 lg:py-28 overflow-hidden">
-        <div className="absolute inset-0">
-          <div className="absolute top-1/4 left-1/4 w-96 h-96 bg-brand-600/10 rounded-full blur-3xl" />
-          <div className="absolute bottom-1/4 right-1/4 w-80 h-80 bg-blue-600/5 rounded-full blur-3xl" />
-        </div>
-        
-        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="max-w-3xl">
-            <div className="inline-flex items-center gap-2 px-3 py-1.5 bg-brand-500/10 border border-brand-500/20 text-brand-400 text-sm font-medium rounded-full mb-4">
-              <Calculator size={14} />
-              Бухгалтерия
-            </div>
-            <h1 className="text-4xl lg:text-5xl font-bold text-white mb-6 leading-tight">
-              Вопросы <span className="text-brand-500">бухгалтерии</span>
-            </h1>
-            <p className="text-gray-300 mb-4 leading-relaxed text-lg">
-              Финансовые вопросы, документы, акты, счета-фактуры
-            </p>
-            <p className="text-gray-400 leading-relaxed">
-              Свяжитесь с бухгалтерией для решения финансовых вопросов и получения необходимых документов
-            </p>
+      {/* Hero */}
+      {hasHero && (
+        <section className="relative bg-gray-900 py-20 lg:py-28 overflow-hidden">
+          <div className="absolute inset-0">
+            <div className="absolute top-1/4 left-1/4 w-96 h-96 bg-brand-600/10 rounded-full blur-3xl" />
+            <div className="absolute bottom-1/4 right-1/4 w-80 h-80 bg-blue-600/5 rounded-full blur-3xl" />
           </div>
-        </div>
-      </section>
+          <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div className="max-w-3xl">
+              {s.heroBadge.trim() && (
+                <div className="inline-flex items-center gap-2 px-3 py-1.5 bg-brand-500/10 border border-brand-500/20 text-brand-400 text-sm font-medium rounded-full mb-4">
+                  <Calculator size={14} />
+                  {s.heroBadge}
+                </div>
+              )}
+              {(s.heroTitleFirst.trim() || s.heroTitleAccent.trim()) && (
+                <h1 className="text-4xl lg:text-5xl font-bold text-white mb-6 leading-tight">
+                  {s.heroTitleFirst}{' '}
+                  {s.heroTitleAccent && <span className="text-brand-500">{s.heroTitleAccent}</span>}
+                </h1>
+              )}
+              {s.heroText1.trim() && <p className="text-gray-300 mb-4 leading-relaxed text-lg whitespace-pre-line">{s.heroText1}</p>}
+              {s.heroText2.trim() && <p className="text-gray-400 leading-relaxed whitespace-pre-line">{s.heroText2}</p>}
+            </div>
+          </div>
+        </section>
+      )}
 
-      {/* Contact Info + Form */}
+      {/* Contacts + Form */}
       <section className="relative bg-gray-800 py-20 lg:py-28 overflow-hidden">
         <div className="absolute inset-0">
           <div className="absolute top-0 right-0 w-96 h-96 bg-brand-600/5 rounded-full blur-3xl" />
         </div>
-        
         <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid lg:grid-cols-2 gap-8">
-            {/* Contact Information */}
-            <div className="bg-white/5 border border-white/10 rounded-2xl p-8 hover:border-brand-500/30 transition-all duration-300">
-              <h2 className="text-2xl font-bold text-white mb-8">Контактная информация</h2>
-              
-              <div className="space-y-6">
-                {/* Phone */}
-                <div className="flex items-start gap-4">
-                  <div className="w-12 h-12 bg-brand-500/10 rounded-xl flex items-center justify-center shrink-0">
-                    <Phone size={20} className="text-brand-400" />
-                  </div>
-                  <div>
-                    <div className="text-sm text-gray-400 mb-1">Телефон</div>
-                    <a href="tel:+375156364772" className="text-white font-medium hover:text-brand-400 transition-colors text-lg">
-                      +375 (01563) 64772
-                    </a>
-                  </div>
+            {/* Contact Info */}
+            {hasContacts && (
+              <div className="bg-white/5 border border-white/10 rounded-2xl p-8 hover:border-brand-500/30 transition-all duration-300">
+                <h2 className="text-2xl font-bold text-white mb-8">{s.contactsTitle || 'Контактная информация'}</h2>
+                <div className="space-y-6">
+                  {s.phone.trim() && (
+                    <div className="flex items-start gap-4">
+                      <div className="w-12 h-12 bg-brand-500/10 rounded-xl flex items-center justify-center shrink-0">
+                        <Phone size={20} className="text-brand-400" />
+                      </div>
+                      <div>
+                        <div className="text-sm text-gray-400 mb-1">{s.phoneLabel || 'Телефон'}</div>
+                        <a href={`tel:${s.phone.replace(/[^+\d]/g, '')}`} className="text-white font-medium hover:text-brand-400 transition-colors text-lg">
+                          {s.phone}
+                        </a>
+                      </div>
+                    </div>
+                  )}
+                  {(s.email1.trim() || s.email2.trim()) && (
+                    <div className="flex items-start gap-4">
+                      <div className="w-12 h-12 bg-blue-500/10 rounded-xl flex items-center justify-center shrink-0">
+                        <Mail size={20} className="text-blue-400" />
+                      </div>
+                      <div>
+                        <div className="text-sm text-gray-400 mb-1">Email</div>
+                        {s.email1.trim() && (
+                          <a href={`mailto:${s.email1}`} className="text-white font-medium hover:text-brand-400 transition-colors text-lg block">{s.email1}</a>
+                        )}
+                        {s.email2.trim() && (
+                          <a href={`mailto:${s.email2}`} className="text-white font-medium hover:text-brand-400 transition-colors text-lg block">{s.email2}</a>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                  {(s.hoursTitle.trim() || s.hoursText.trim()) && (
+                    <div className="flex items-start gap-4">
+                      <div className="w-12 h-12 bg-green-500/10 rounded-xl flex items-center justify-center shrink-0">
+                        <Clock size={20} className="text-green-400" />
+                      </div>
+                      <div>
+                        <div className="text-sm text-gray-400 mb-1">{s.hoursTitle || 'Режим работы'}</div>
+                        {s.hoursText.split('\n').map((line, i) => (
+                          <div key={i} className={i === 0 ? 'text-white font-medium' : 'text-gray-300'}>{line}</div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                 </div>
-                
-                {/* Email */}
-                <div className="flex items-start gap-4">
-                  <div className="w-12 h-12 bg-blue-500/10 rounded-xl flex items-center justify-center shrink-0">
-                    <Mail size={20} className="text-blue-400" />
+                {(s.quickPhoneText.trim() || s.quickEmailText.trim()) && (
+                  <div className="mt-8 pt-8 border-t border-white/10">
+                    {s.quickTitle.trim() && <h3 className="text-lg font-semibold text-white mb-4">{s.quickTitle}</h3>}
+                    <div className="flex flex-col sm:flex-row gap-3">
+                      {s.quickPhoneText.trim() && s.phone.trim() && (
+                        <a href={`tel:${s.phone.replace(/[^+\d]/g, '')}`} className="inline-flex items-center justify-center gap-2 px-5 py-3 bg-brand-600 hover:bg-brand-700 text-white font-medium rounded-lg transition-colors">
+                          <Phone size={18} />
+                          {s.quickPhoneText}
+                        </a>
+                      )}
+                      {s.quickEmailText.trim() && s.email1.trim() && (
+                        <a href={`mailto:${s.email1}`} className="inline-flex items-center justify-center gap-2 px-5 py-3 bg-white/5 border border-white/10 hover:bg-white/10 hover:border-brand-500/30 text-white font-medium rounded-lg transition-all duration-300">
+                          <Mail size={18} />
+                          {s.quickEmailText}
+                        </a>
+                      )}
+                    </div>
                   </div>
-                  <div>
-                    <div className="text-sm text-gray-400 mb-1">Email</div>
-                    <a href="mailto:izocom.plast@izocom.by" className="text-white font-medium hover:text-brand-400 transition-colors text-lg block">
-                      izocom.plast@izocom.by
-                    </a>
-                    <a href="mailto:7181120@izocom.by" className="text-white font-medium hover:text-brand-400 transition-colors text-lg block">
-                      7181120@izocom.by
-                    </a>
-                  </div>
-                </div>
-                
-                {/* Working hours */}
-                <div className="flex items-start gap-4">
-                  <div className="w-12 h-12 bg-green-500/10 rounded-xl flex items-center justify-center shrink-0">
-                    <Clock size={20} className="text-green-400" />
-                  </div>
-                  <div>
-                    <div className="text-sm text-gray-400 mb-1">Режим работы</div>
-                    <div className="text-white font-medium">Мы на связи!</div>
-                    <div className="text-gray-300">По будням с 8:00 до 17:00</div>
-                  </div>
-                </div>
+                )}
               </div>
-              
-              <div className="mt-8 pt-8 border-t border-white/10">
-                <h3 className="text-lg font-semibold text-white mb-4">Быстрая связь</h3>
-                <div className="flex flex-col sm:flex-row gap-3">
-                  <a
-                    href="tel:+375156364772"
-                    className="inline-flex items-center justify-center gap-2 px-5 py-3 bg-brand-600 hover:bg-brand-700 text-white font-medium rounded-lg transition-colors"
-                  >
-                    <Phone size={18} />
-                    Позвонить
-                  </a>
-                  <a
-                    href="mailto:izocom.plast@izocom.by"
-                    className="inline-flex items-center justify-center gap-2 px-5 py-3 bg-white/5 border border-white/10 hover:bg-white/10 hover:border-brand-500/30 text-white font-medium rounded-lg transition-all duration-300"
-                  >
-                    <Mail size={18} />
-                    Написать
-                  </a>
-                </div>
-              </div>
-            </div>
-            
-            {/* Contact Form */}
+            )}
+
+            {/* Form */}
             <div className="bg-white/5 border border-white/10 rounded-2xl p-8 hover:border-brand-500/30 transition-all duration-300">
               <h2 className="text-2xl font-bold text-white mb-2">Ваше сообщение</h2>
               <p className="text-gray-400 mb-6">Заполните форму, и мы свяжемся с вами в ближайшее время</p>
-              
-              <RequestForm />
+              <RequestForm mode="contact" />
             </div>
           </div>
         </div>
       </section>
 
-      {/* Working Hours */}
-      <section className="relative bg-gray-900 py-20 lg:py-28 overflow-hidden">
-        <div className="absolute inset-0">
-          <div className="absolute bottom-0 left-1/4 w-96 h-96 bg-brand-600/5 rounded-full blur-3xl" />
-        </div>
-        
-        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="grid lg:grid-cols-3 gap-8">
-            {/* Working Hours */}
-            <div className="bg-white/5 border border-white/10 rounded-2xl p-8 hover:border-brand-500/30 transition-all duration-300">
-              <div className="flex items-center gap-3 mb-6">
-                <div className="w-12 h-12 bg-brand-500/10 rounded-xl flex items-center justify-center">
-                  <Clock size={24} className="text-brand-400" />
-                </div>
-                <h3 className="text-xl font-bold text-white">Режим работы</h3>
-              </div>
-              
-              <div className="space-y-4">
-                <div className="flex items-center justify-between p-4 bg-white/5 rounded-xl">
-                  <div>
-                    <div className="text-sm text-gray-400">Понедельник - Пятница</div>
-                    <div className="text-white font-semibold text-lg">08:00 - 17:00</div>
+      {/* Schedule + Documents */}
+      {hasSchedule && (
+        <section className="relative bg-gray-900 py-20 lg:py-28 overflow-hidden">
+          <div className="absolute inset-0">
+            <div className="absolute bottom-0 left-1/4 w-96 h-96 bg-brand-600/5 rounded-full blur-3xl" />
+          </div>
+          <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div className="grid lg:grid-cols-3 gap-8">
+              {scheduleItems.length > 0 && (
+                <div className="bg-white/5 border border-white/10 rounded-2xl p-8 hover:border-brand-500/30 transition-all duration-300">
+                  <div className="flex items-center gap-3 mb-6">
+                    <div className="w-12 h-12 bg-brand-500/10 rounded-xl flex items-center justify-center">
+                      <Clock size={24} className="text-brand-400" />
+                    </div>
+                    <h3 className="text-xl font-bold text-white">{s.scheduleTitle || 'Режим работы'}</h3>
                   </div>
-                  <div className="w-2 h-2 bg-green-400 rounded-full animate-pulse" />
-                </div>
-                
-                <div className="flex items-center justify-between p-4 bg-white/5 rounded-xl">
-                  <div>
-                    <div className="text-sm text-gray-400">Суббота - Воскресенье</div>
-                    <div className="text-gray-500 font-semibold text-lg">Выходной</div>
+                  <div className="space-y-4">
+                    {scheduleItems.map((item, i) => (
+                      <div key={i} className="flex items-center justify-between p-4 bg-white/5 rounded-xl">
+                        <div>
+                          <div className="text-sm text-gray-400">{item.days}</div>
+                          <div className={`font-semibold text-lg ${item.active ? 'text-white' : 'text-gray-500'}`}>{item.time}</div>
+                        </div>
+                        <div className={`w-2 h-2 rounded-full ${item.active ? 'bg-green-400 animate-pulse' : 'bg-gray-600'}`} />
+                      </div>
+                    ))}
                   </div>
-                  <div className="w-2 h-2 bg-gray-600 rounded-full" />
                 </div>
-              </div>
+              )}
+              {(s.documentsTitle.trim() || s.documentsText.trim() || scheduleStats.length > 0) && (
+                <div className={`${scheduleItems.length > 0 ? 'lg:col-span-2' : 'lg:col-span-3'} bg-gradient-to-br from-brand-600/10 to-brand-600/5 border border-brand-500/20 rounded-2xl p-8`}>
+                  {(s.documentsTitle.trim() || s.documentsText.trim()) && (
+                    <div className="flex items-start gap-4 mb-6">
+                      <div className="w-14 h-14 bg-brand-500/20 rounded-xl flex items-center justify-center shrink-0">
+                        <FileText size={28} className="text-brand-400" />
+                      </div>
+                      <div>
+                        {s.documentsTitle.trim() && <h3 className="text-2xl font-bold text-white mb-2">{s.documentsTitle}</h3>}
+                        {s.documentsText.trim() && <p className="text-gray-300 leading-relaxed whitespace-pre-line">{s.documentsText}</p>}
+                      </div>
+                    </div>
+                  )}
+                  {scheduleStats.length > 0 && (
+                    <div className="grid sm:grid-cols-3 gap-4 mt-6">
+                      {scheduleStats.map((st, i) => (
+                        <div key={i} className="bg-white/5 rounded-xl p-4 text-center">
+                          <div className="text-3xl font-bold text-brand-400 mb-1">{st.value}</div>
+                          <div className="text-sm text-gray-400">{st.label}</div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
-            
-            {/* Documents Info */}
-            <div className="lg:col-span-2 bg-gradient-to-br from-brand-600/10 to-brand-600/5 border border-brand-500/20 rounded-2xl p-8">
-              <div className="flex items-start gap-4 mb-6">
-                <div className="w-14 h-14 bg-brand-500/20 rounded-xl flex items-center justify-center shrink-0">
-                  <FileText size={28} className="text-brand-400" />
-                </div>
+          </div>
+        </section>
+      )}
+
+      {/* Requisites */}
+      {hasRequisites && (
+        <section className="relative bg-gray-800 py-20 lg:py-28 overflow-hidden">
+          <div className="absolute inset-0">
+            <div className="absolute top-1/3 right-0 w-96 h-96 bg-brand-600/5 rounded-full blur-3xl" />
+          </div>
+          <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div className="bg-white/5 border border-white/10 rounded-2xl p-8 lg:p-12">
+              <div className="grid lg:grid-cols-2 gap-8 items-center">
                 <div>
-                  <h3 className="text-2xl font-bold text-white mb-2">
-                    Документооборот
-                  </h3>
-                  <p className="text-gray-300 leading-relaxed">
-                    Бухгалтерия обеспечивает полный цикл документооборота: счета, акты, накладные, счета-фактуры и другие финансовые документы.
-                  </p>
+                  {s.requisitesBadge.trim() && (
+                    <div className="inline-flex items-center gap-2 px-3 py-1.5 bg-brand-500/10 border border-brand-500/20 text-brand-400 text-sm font-medium rounded-full mb-4">
+                      <Building2 size={14} />
+                      {s.requisitesBadge}
+                    </div>
+                  )}
+                  {s.requisitesTitle.trim() && <h2 className="text-3xl font-bold text-white mb-4">{s.requisitesTitle}</h2>}
+                  {s.requisitesText.trim() && <p className="text-gray-400 mb-6 leading-relaxed whitespace-pre-line">{s.requisitesText}</p>}
+                  {(s.requisitesButton1Text.trim() || s.requisitesButton2Text.trim()) && (
+                    <div className="flex flex-col sm:flex-row gap-3">
+                      {s.requisitesButton1Text.trim() && (
+                        <Link to={s.requisitesButton1Link.trim() || '/contacts/sales'} className="inline-flex items-center justify-center gap-2 px-5 py-3 bg-brand-600 hover:bg-brand-700 text-white font-medium rounded-lg transition-colors">
+                          {s.requisitesButton1Text}
+                        </Link>
+                      )}
+                      {s.requisitesButton2Text.trim() && (
+                        <Link to={s.requisitesButton2Link.trim() || '/documents'} className="inline-flex items-center justify-center gap-2 px-5 py-3 bg-white/5 border border-white/10 hover:bg-white/10 hover:border-brand-500/30 text-white font-medium rounded-lg transition-all duration-300">
+                          {s.requisitesButton2Text}
+                        </Link>
+                      )}
+                    </div>
+                  )}
                 </div>
-              </div>
-              
-              <div className="grid sm:grid-cols-3 gap-4 mt-6">
-                <div className="bg-white/5 rounded-xl p-4 text-center">
-                  <div className="text-3xl font-bold text-brand-400 mb-1">24ч</div>
-                  <div className="text-sm text-gray-400">Время ответа</div>
-                </div>
-                <div className="bg-white/5 rounded-xl p-4 text-center">
-                  <div className="text-3xl font-bold text-brand-400 mb-1">100%</div>
-                  <div className="text-sm text-gray-400">Точность</div>
-                </div>
-                <div className="bg-white/5 rounded-xl p-4 text-center">
-                  <div className="text-3xl font-bold text-brand-400 mb-1">18+</div>
-                  <div className="text-sm text-gray-400">Лет опыта</div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Company Info */}
-      <section className="relative bg-gray-800 py-20 lg:py-28 overflow-hidden">
-        <div className="absolute inset-0">
-          <div className="absolute top-1/3 right-0 w-96 h-96 bg-brand-600/5 rounded-full blur-3xl" />
-        </div>
-        
-        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="bg-white/5 border border-white/10 rounded-2xl p-8 lg:p-12">
-            <div className="grid lg:grid-cols-2 gap-8 items-center">
-              <div>
-                <div className="inline-flex items-center gap-2 px-3 py-1.5 bg-brand-500/10 border border-brand-500/20 text-brand-400 text-sm font-medium rounded-full mb-4">
-                  <Building2 size={14} />
-                  Реквизиты
-                </div>
-                <h2 className="text-3xl font-bold text-white mb-4">
-                  ООО "Изоком Пласт"
-                </h2>
-                <p className="text-gray-400 mb-6 leading-relaxed">
-                  Для получения полных реквизитов компании, уставных документов или заключения договоров свяжитесь с нашим отделом продаж или бухгалтерией.
-                </p>
-                <div className="flex flex-col sm:flex-row gap-3">
-                  <Link
-                    to="/contacts/sales"
-                    className="inline-flex items-center justify-center gap-2 px-5 py-3 bg-brand-600 hover:bg-brand-700 text-white font-medium rounded-lg transition-colors"
-                  >
-                    Отдел продаж
-                  </Link>
-                  <Link
-                    to="/documents"
-                    className="inline-flex items-center justify-center gap-2 px-5 py-3 bg-white/5 border border-white/10 hover:bg-white/10 hover:border-brand-500/30 text-white font-medium rounded-lg transition-all duration-300"
-                  >
-                    Документы
-                  </Link>
-                </div>
-              </div>
-              
-              <div className="grid grid-cols-2 gap-4">
-                <div className="bg-white/5 rounded-xl p-6 text-center">
-                  <div className="text-4xl font-bold text-white mb-2">2005</div>
-                  <div className="text-sm text-gray-400">Год основания</div>
-                </div>
-                <div className="bg-white/5 rounded-xl p-6 text-center">
-                  <div className="text-4xl font-bold text-white mb-2">РБ</div>
-                  <div className="text-sm text-gray-400">Юрисдикция</div>
-                </div>
-                <div className="bg-white/5 rounded-xl p-6 text-center">
-                  <div className="text-4xl font-bold text-white mb-2">ООО</div>
-                  <div className="text-sm text-gray-400">Форма</div>
-                </div>
-                <div className="bg-white/5 rounded-xl p-6 text-center">
-                  <div className="text-4xl font-bold text-white mb-2">НДС</div>
-                  <div className="text-sm text-gray-400">Система</div>
-                </div>
+                {requisitesStats.length > 0 && (
+                  <div className="grid grid-cols-2 gap-4">
+                    {requisitesStats.map((st, i) => (
+                      <div key={i} className="bg-white/5 rounded-xl p-6 text-center">
+                        <div className="text-4xl font-bold text-white mb-2">{st.value}</div>
+                        <div className="text-sm text-gray-400">{st.label}</div>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
           </div>
-        </div>
-      </section>
+        </section>
+      )}
     </div>
   );
 }

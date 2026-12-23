@@ -80,7 +80,7 @@ export default function DocumentsPage() {
             <div className="inline-flex items-center gap-2 px-3 py-1.5 bg-brand-500/10 border border-brand-500/20 text-brand-400 text-sm font-medium rounded-full mb-4">
               <FileText size={14} />
               Техническая документация
-            </div>
+            </div> 
             <h1 className="text-4xl lg:text-5xl font-bold text-white mb-6 leading-tight">
               Проектировщикам и <span className="text-brand-500">документы</span>
             </h1>

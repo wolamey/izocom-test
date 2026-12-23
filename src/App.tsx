@@ -32,8 +32,8 @@ import AdminAboutPageEditorPage from "./pages/admin/AdminAboutPageEditorPage";
 import {
   AdminCatalogCategoriesPage,
   AdminCatalogProductsPage,
-  AdminNewsListPage,
-  AdminNewsCreatePage,
+
+
   AdminPlaceholderPage,
 } from "./pages/admin/AdminPlaceholderPages";
 import AdminEnergyEfficiencyEditorPage from "./pages/admin/AdminEnergyEfficiencyEditorPage";
@@ -48,7 +48,11 @@ import AdminEnergyArticleEditorPage from "./pages/admin/AdminEnergyArticleEditor
 import EnergyArticlePage from "./pages/EnergyArticlePage";
 import AdminSalesPageEditorPage from "./pages/admin/AdminSalesPageEditorPage";
 import AdminSupplyPageEditorPage from "./pages/admin/AdminSupplyPageEditorPage";
-
+import AdminNewsListPage from "./pages/admin/AdminNewsListPage";
+import AdminNewsCreatePage from "./pages/admin/AdminNewsCreatePage";
+import AdminNewsPageEditorPage from "./pages/admin/AdminNewsPageEditorPage";
+import AdminAccountingPageEditorPage from "./pages/admin/AdminAccountingPageEditorPage";
+import AdminRequestPageEditorPage from "./pages/admin/AdminRequestPageEditorPage";
 export default function App() {
   return (
     <HashRouter>
@@ -117,6 +121,7 @@ export default function App() {
                 path="pages/articles"
                 element={<AdminEnergyArticlesListPage />}
               />
+
               <Route
                 path="pages/articles/create"
                 element={<AdminEnergyArticleEditorPage />}
@@ -174,16 +179,11 @@ export default function App() {
                   />
                 }
               />
-              <Route
-                path="pages/request"
-                element={
-                  <AdminPlaceholderPage
-                    title="Страница заявки"
-                    description="Редактирование страницы «Заявка»"
-                  />
-                }
-              />
+     
+
+              <Route path="pages/request" element={<AdminRequestPageEditorPage />} />
 <Route path="pages/contacts/sales" element={<AdminSalesPageEditorPage />} />
+<Route path="pages/contacts/accounting" element={<AdminAccountingPageEditorPage />} />
 <Route path="pages/contacts/supply" element={<AdminSupplyPageEditorPage />} />
               {/* Каталог */}
               <Route
@@ -195,9 +195,10 @@ export default function App() {
                 element={<AdminCatalogProductsPage />}
               />
 
-              {/* Новости */}
-              <Route path="news/list" element={<AdminNewsListPage />} />
-              <Route path="news/create" element={<AdminNewsCreatePage />} />
+<Route path="news/list" element={<AdminNewsListPage />} />
+<Route path="news/page" element={<AdminNewsPageEditorPage />} />
+<Route path="news/create" element={<AdminNewsCreatePage />} />
+<Route path="news/:id" element={<AdminNewsCreatePage />} />
             </Route>
 
             {/* Пользовательская часть сайта */}

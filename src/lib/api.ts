@@ -9,6 +9,24 @@ export const API_BASE_URL: string =
   'https://api.izocom.dev-regiuslab.by';
 
 // ---------- Типы (соответствуют openapi.json) ----------
+export interface AdminNewsRead {
+  id: string;
+  slug: string;
+  title: string;
+  status: string;
+  version: number;
+  excerpt: string;
+  published_at: string | null;
+  cover_id: string | null;
+  body?: string;
+  tag_ids?: string[];
+  seo?: Record<string, unknown> | null;
+}
+
+export interface AdminNewsListResult {
+  data: AdminNewsRead[];
+  meta: { total: number; page: number; limit: number };
+}
 
 export interface TokenResponse {
   access_token: string;
@@ -395,6 +413,69 @@ export async function apiUploadMedia(file: File, meta: { alt?: string; title?: s
   return res.data;
 }
 
+export async function apiAdminListNews(params: { page?: number; limit?: number; q?: string; status?: string } = {}): Promise<AdminNewsListResult> {
+  const qs = new URLSearchParams();
+  if (params.page) qs.set('page', String(params.page));
+  if (params.limit) qs.set('limit', String(params.limit));
+  if (params.q) qs.set('q', params.q);
+  if (params.status) qs.set('status', params.status);
+  return apiRequest<AdminNewsListResult>(`/api/v1/admin/news${qs.toString() ? `?${qs}` : ''}`, { auth: true });
+}
+
+export async function apiAdminGetNews(id: string): Promise<AdminNewsRead> {
+  const res = await apiRequest<{ data: AdminNewsRead }>(`/api/v1/admin/news/${id}`, { auth: true });
+  return res.data;
+}
+
+export interface CreateNewsRequest {
+  slug: string;
+  title: string;
+  excerpt?: string;
+  body?: string;
+  cover_id?: string | null;
+}
+
+export async function apiAdminCreateNews(body: CreateNewsRequest): Promise<AdminNewsRead> {
+  const res = await apiRequest<{ data: AdminNewsRead }>('/api/v1/admin/news', {
+    method: 'POST',
+    auth: true,
+    body,
+  });
+  return res.data;
+}
+
+export interface UpdateNewsRequest {
+  version: number;
+  title?: string | null;
+  excerpt?: string | null;
+  body?: string | null;
+  cover_id?: string | null;
+}
+
+export async function apiAdminUpdateNews(id: string, body: UpdateNewsRequest): Promise<AdminNewsRead> {
+  const res = await apiRequest<{ data: AdminNewsRead }>(`/api/v1/admin/news/${id}`, {
+    method: 'PATCH',
+    auth: true,
+    body,
+  });
+  return res.data;
+}
+
+export async function apiAdminPublishNews(id: string, version: number): Promise<AdminNewsRead> {
+  const res = await apiRequest<{ data: AdminNewsRead }>(`/api/v1/admin/news/${id}/publish`, {
+    method: 'POST',
+    auth: true,
+    body: { version },
+  });
+  return res.data;
+}
+
+export async function apiAdminDeleteNews(id: string, version: number): Promise<void> {
+  await apiRequest<void>(`/api/v1/admin/news/${id}?version=${version}`, {
+    method: 'DELETE',
+    auth: true,
+  });
+}
 /** Абсолютный URL для относительных ссылок вида /media/... из ответов API */
 export function resolveApiUrl(url: string | null | undefined): string {
   if (!url) return '';

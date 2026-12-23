@@ -78,10 +78,10 @@ export default function RequestForm({
       } else {
         const quotePayload = {
           ...base,
-          company: company.trim() || undefined,
-          message: message.trim() || undefined,
-          product: product?.trim() || undefined,
-          context: context?.trim() || undefined,
+       company: company.trim() || undefined,
+  message: message.trim() || undefined,
+  product: product?.trim() || undefined,
+  context: context?.trim() || message.trim() || undefined,
         };
         if (withAttachment && attachment) {
           res = await apiSubmitQuoteWithAttachment(quotePayload, attachment);
