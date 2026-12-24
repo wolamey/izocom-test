@@ -36,6 +36,8 @@ import { ACCOUNTING_PAGE_SLUG, accountingPageFromApi } from '../lib/accountingPa
 import type { AccountingPageModel } from '../lib/accountingPage';
 import { REQUEST_PAGE_SLUG, requestPageFromApi } from '../lib/requestPage';
 import type { RequestPageModel } from '../lib/requestPage';
+import { DEALERS_PAGE_SLUG, dealersPageFromApi } from '../lib/dealersPage';
+import type { DealersPageModel } from '../lib/dealersPage';
 import { articleFromApi } from '../lib/article';
 import { projectFromApi } from '../lib/project';
 
@@ -83,6 +85,7 @@ interface SiteDataContextValue {
   supply: SupplyPageModel | null;
   accounting: AccountingPageModel | null;
   request: RequestPageModel | null;
+  dealersPage: DealersPageModel | null;
   categories: PublicCategory[];
   dealers: PublicDealer[];
   news: PublicNewsItem[];
@@ -108,6 +111,7 @@ export function SiteDataProvider({ children }: { children: ReactNode }) {
   const [supply, setSupply] = useState<SupplyPageModel | null>(null);
   const [accounting, setAccounting] = useState<AccountingPageModel | null>(null);
   const [request, setRequest] = useState<RequestPageModel | null>(null);
+  const [dealersPage, setDealersPage] = useState<DealersPageModel | null>(null);
   const [categories, setCategories] = useState<PublicCategory[]>([]);
   const [dealers, setDealers] = useState<PublicDealer[]>([]);
   const [news, setNews] = useState<PublicNewsItem[]>([]);
@@ -136,6 +140,7 @@ export function SiteDataProvider({ children }: { children: ReactNode }) {
         apiPublicPage(SUPPLY_PAGE_SLUG),
         apiPublicPage(ACCOUNTING_PAGE_SLUG),
         apiPublicPage(REQUEST_PAGE_SLUG),
+        apiPublicPage(DEALERS_PAGE_SLUG),
         apiCategories(),
         apiDealers(),
         apiNews({ page: 1, limit: 10 }),
@@ -148,7 +153,7 @@ export function SiteDataProvider({ children }: { children: ReactNode }) {
       if (cancelled) return;
 
       const [
-        rSite, rHome, rAbout, rEnergy, rAboutPipes, rStandards, rProjectsPage, rSales, rSupply, rAccounting, rRequest,
+        rSite, rHome, rAbout, rEnergy, rAboutPipes, rStandards, rProjectsPage, rSales, rSupply, rAccounting, rRequest, rDealersPage,
         rCats, rDealers, rNews, rProducts,
         rEnergyArticles, rAboutPipesArticles, rProjects,
       ] = results;
@@ -164,6 +169,7 @@ export function SiteDataProvider({ children }: { children: ReactNode }) {
       if (rSupply.status === 'fulfilled') setSupply(supplyPageFromApi(rSupply.value));
       if (rAccounting.status === 'fulfilled') setAccounting(accountingPageFromApi(rAccounting.value));
       if (rRequest.status === 'fulfilled') setRequest(requestPageFromApi(rRequest.value));
+      if (rDealersPage.status === 'fulfilled') setDealersPage(dealersPageFromApi(rDealersPage.value));
       if (rCats.status === 'fulfilled') setCategories(rCats.value);
       if (rDealers.status === 'fulfilled') setDealers(rDealers.value);
       if (rNews.status === 'fulfilled') setNews(rNews.value.data);
@@ -283,6 +289,7 @@ export function SiteDataProvider({ children }: { children: ReactNode }) {
         supply,
         accounting,
         request,
+        dealersPage,
         categories,
         dealers,
         news,

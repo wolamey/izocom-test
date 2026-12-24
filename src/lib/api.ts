@@ -577,6 +577,9 @@ export interface PublicDealer {
   region?: string | null;
   city: string;
   name: string;
+  description?: string | null;
+  logo?: string | null;
+  logo_url?: string | null;
   contacts: Record<string, unknown>;
   address?: string | null;
   website?: string | null;
@@ -745,4 +748,232 @@ export async function apiPublicProjects(): Promise<AdminPageListItem[]> {
   return res.data.filter(
     (p) => p.template === 'project' && p.status === 'published'
   );
+}// ---------- Админка: дилеры ----------
+
+export interface AdminDealerRead {
+  id: string;
+  country: string;
+  region?: string | null;
+  city: string;
+  name: string;
+  description?: string | null;
+  logo?: string | null;
+  contacts: Record<string, unknown>;
+  address?: string | null;
+  website?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
+  sort_order: number;
+  active: boolean;
+  version: number;
+}
+
+export interface AdminDealersListResult {
+  data: AdminDealerRead[];
+  meta: { total: number; page: number; limit: number };
+}
+
+export async function apiAdminListDealers(params: { page?: number; limit?: number; q?: string } = {}): Promise<AdminDealersListResult> {
+  const qs = new URLSearchParams();
+  if (params.page) qs.set('page', String(params.page));
+  if (params.limit) qs.set('limit', String(params.limit));
+  if (params.q) qs.set('q', params.q);
+  return apiRequest<AdminDealersListResult>(`/api/v1/admin/dealers${qs.toString() ? `?${qs}` : ''}`, { auth: true });
+}
+
+export async function apiAdminGetDealer(id: string): Promise<AdminDealerRead> {
+  const res = await apiRequest<{ data: AdminDealerRead }>(`/api/v1/admin/dealers/${id}`, { auth: true });
+  return res.data;
+}
+
+export interface CreateDealerRequest {
+  country: string;
+  region?: string;
+  city: string;
+  name: string;
+  description?: string;
+  logo?: string | null;
+  contacts?: Record<string, unknown>;
+  address?: string;
+  website?: string;
+  latitude?: number;
+  longitude?: number;
+  active?: boolean;
+  sort_order?: number;
+}
+
+export async function apiAdminCreateDealer(body: CreateDealerRequest): Promise<AdminDealerRead> {
+  const res = await apiRequest<{ data: AdminDealerRead }>('/api/v1/admin/dealers', {
+    method: 'POST',
+    auth: true,
+    body,
+  });
+  return res.data;
+}
+
+export interface UpdateDealerRequest extends Partial<CreateDealerRequest> {
+  version: number;
+}
+
+export async function apiAdminUpdateDealer(id: string, body: UpdateDealerRequest): Promise<AdminDealerRead> {
+  const res = await apiRequest<{ data: AdminDealerRead }>(`/api/v1/admin/dealers/${id}`, {
+    method: 'PATCH',
+    auth: true,
+    body,
+  });
+  return res.data;
+}
+
+export async function apiAdminDeleteDealer(id: string, version: number): Promise<void> {
+  await apiRequest<void>(`/api/v1/admin/dealers/${id}?version=${version}`, {
+    method: 'DELETE',
+    auth: true,
+  });
+}
+
+// ---------- Админка: документы ----------
+
+export interface AdminDocumentRead {
+  id: string;
+  status: string;
+  version: number;
+  title: string;
+  description: string;
+  number: string;
+  type: string;
+  file_id: string;
+  sort_order: number;
+  category: string;
+  product_ids: string[];
+  page_ids: string[];
+}
+
+export interface AdminDocumentsListResult {
+  data: AdminDocumentRead[];
+  meta: { total: number; page: number; limit: number };
+}
+
+export interface DocumentCategories {
+  // по OpenAPI — DocumentCategories; структура зависит от бэкенда,
+  // обычно { data: string[] } или { data: { name: string }[] }
+  data: string[];
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+// ---------- Админка: документы ----------
+
+export interface AdminDocumentRead {
+  id: string;
+  status: string;
+  version: number;
+  title: string;
+  description: string;
+  number: string;
+  type: string;
+  file_id: string;
+  sort_order: number;
+  category: string;
+  product_ids: string[];
+  page_ids: string[];
+}
+
+export interface AdminDocumentsListResult {
+  data: AdminDocumentRead[];
+  meta: { total: number; page: number; limit: number };
+}
+
+export async function apiAdminListDocuments(params: {
+  page?: number; limit?: number; q?: string;
+  type?: string; category?: string; status?: string;
+} = {}): Promise<AdminDocumentsListResult> {
+  const qs = new URLSearchParams();
+  if (params.page) qs.set('page', String(params.page));
+  if (params.limit) qs.set('limit', String(params.limit));
+  if (params.q) qs.set('q', params.q);
+  if (params.type) qs.set('type', params.type);
+  if (params.category) qs.set('category', params.category);
+  if (params.status) qs.set('status', params.status);
+  return apiRequest<AdminDocumentsListResult>(
+    `/api/v1/admin/documents${qs.toString() ? `?${qs}` : ''}`,
+    { auth: true },
+  );
+}
+
+export async function apiAdminDocumentCategories(): Promise<string[]> {
+  const res = await apiRequest<unknown>('/api/v1/admin/documents/categories', { auth: true });
+  const raw = (res as { data?: unknown })?.data ?? res;
+  if (Array.isArray(raw)) {
+    return raw
+      .map((x) => (typeof x === 'string' ? x : String((x as { name?: string })?.name ?? '')))
+      .filter(Boolean);
+  }
+  return [];
+}
+
+export async function apiAdminGetDocument(id: string): Promise<AdminDocumentRead> {
+  const res = await apiRequest<{ data: AdminDocumentRead }>(`/api/v1/admin/documents/${id}`, { auth: true });
+  return res.data;
+}
+
+export interface CreateDocumentRequest {
+  title: string;
+  description?: string;
+  number?: string;
+  type: string;
+  file_id?: string;
+  category?: string;
+  sort_order?: number;
+}
+
+export async function apiAdminCreateDocument(body: CreateDocumentRequest): Promise<AdminDocumentRead> {
+  const res = await apiRequest<{ data: AdminDocumentRead }>('/api/v1/admin/documents', {
+    method: 'POST',
+    auth: true,
+    body,
+  });
+  return res.data;
+}
+
+export interface UpdateDocumentRequest extends Partial<CreateDocumentRequest> {
+  version: number;
+}
+
+export async function apiAdminUpdateDocument(id: string, body: UpdateDocumentRequest): Promise<AdminDocumentRead> {
+  const res = await apiRequest<{ data: AdminDocumentRead }>(`/api/v1/admin/documents/${id}`, {
+    method: 'PATCH',
+    auth: true,
+    body,
+  });
+  return res.data;
+}
+
+export async function apiAdminDeleteDocument(id: string, version: number): Promise<void> {
+  await apiRequest<void>(`/api/v1/admin/documents/${id}?version=${version}`, {
+    method: 'DELETE',
+    auth: true,
+  });
+}
+
+export async function apiAdminPublishDocument(id: string, version: number): Promise<AdminDocumentRead> {
+  const res = await apiRequest<{ data: AdminDocumentRead }>(`/api/v1/admin/documents/${id}/publish`, {
+    method: 'POST',
+    auth: true,
+    body: { version },
+  });
+  return res.data;
 }

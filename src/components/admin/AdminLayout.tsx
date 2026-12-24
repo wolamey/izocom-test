@@ -67,6 +67,7 @@ const contactsGroup: NavGroup = {
     { to: '/admin/pages/contacts/sales', label: 'Отдел продаж', icon: pageIcon },
     { to: '/admin/pages/contacts/supply', label: 'Отдел снабжения', icon: pageIcon },
     { to: '/admin/pages/contacts/dealers', label: 'Дилеры', icon: pageIcon },
+    { to: '/admin/pages/contacts/dealers/page', label: 'Страница дилеров', icon: pageIcon },
     { to: '/admin/pages/contacts/accounting', label: 'Бухгалтерия', icon: pageIcon },
   ],
 };
@@ -76,6 +77,14 @@ const projectsGroup: NavGroup = {
   items: [
     { to: '/admin/pages/projects', label: 'Страница раздела', icon: pageIcon },
     { to: '/admin/pages/projects/items', label: 'Объекты', icon: pageIcon },
+  ],
+};
+
+const documentsGroup: NavGroup = {
+  title: 'Документы',
+  icon: pageIcon,
+  items: [
+    { to: '/admin/documents/list', label: 'Список документов', icon: pageIcon },
   ],
 };
 // const energyGroup: NavGroup = {

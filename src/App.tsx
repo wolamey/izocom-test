@@ -53,6 +53,11 @@ import AdminNewsCreatePage from "./pages/admin/AdminNewsCreatePage";
 import AdminNewsPageEditorPage from "./pages/admin/AdminNewsPageEditorPage";
 import AdminAccountingPageEditorPage from "./pages/admin/AdminAccountingPageEditorPage";
 import AdminRequestPageEditorPage from "./pages/admin/AdminRequestPageEditorPage";
+import AdminDealersListPage from "./pages/admin/AdminDealersListPage";
+import AdminDealerEditorPage from "./pages/admin/AdminDealerEditorPage";
+import AdminDealersPageEditorPage from "./pages/admin/AdminDealersPageEditorPage";
+import AdminDocumentsListPage from "./pages/admin/AdminDocumentsListPage";
+import AdminDocumentEditorPage from "./pages/admin/AdminDocumentEditorPage";
 export default function App() {
   return (
     <HashRouter>
@@ -152,15 +157,9 @@ export default function App() {
                 path="pages/projects/items/:id"
                 element={<AdminProjectEditorPage />}
               />
-              <Route
-                path="pages/documents"
-                element={
-                  <AdminPlaceholderPage
-                    title="Документы"
-                    description="Редактирование страницы «Документы»"
-                  />
-                }
-              />
+    <Route path="documents/list" element={<AdminDocumentsListPage />} />
+<Route path="documents/create" element={<AdminDocumentEditorPage />} />
+<Route path="documents/:id" element={<AdminDocumentEditorPage />} />
               <Route
                 path="pages/contacts"
                 element={
@@ -170,17 +169,10 @@ export default function App() {
                   />
                 }
               />
-              <Route
-                path="pages/dealers"
-                element={
-                  <AdminPlaceholderPage
-                    title="Представительства"
-                    description="Редактирование карточек дилеров и представительств"
-                  />
-                }
-              />
-     
-
+<Route path="pages/contacts/dealers" element={<AdminDealersListPage />} />
+<Route path="pages/contacts/dealers/page" element={<AdminDealersPageEditorPage/>} />
+<Route path="pages/contacts/dealers/create" element={<AdminDealerEditorPage />} />
+<Route path="pages/contacts/dealers/:id" element={<AdminDealerEditorPage />} />
               <Route path="pages/request" element={<AdminRequestPageEditorPage />} />
 <Route path="pages/contacts/sales" element={<AdminSalesPageEditorPage />} />
 <Route path="pages/contacts/accounting" element={<AdminAccountingPageEditorPage />} />
