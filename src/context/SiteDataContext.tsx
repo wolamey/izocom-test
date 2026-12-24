@@ -293,7 +293,7 @@ export function SiteDataProvider({ children }: { children: ReactNode }) {
         categories,
         dealers,
         news,
-        energyArticles,
+        energyArticles, 
         aboutPipesArticles,
         projects,
         products,
